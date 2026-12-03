@@ -8,7 +8,7 @@ Engineering research, not legal or tax advice. Markers: **[V]** verified on an o
 |---|---|
 | What | Hosted MCP server (Streamable HTTP) at `agent.robinhood.com/mcp/trading`; no REST API [V] |
 | Status | Beta launch 2026-05-27 (equities); product page now lists equities, options, crypto; no GA announcement found [V] |
-| Auth | OAuth 2.1 auth-code + PKCE, dynamic client registration, public clients, refresh tokens; **single scope `internal`**, no read-only scope [V, from public OAuth metadata]; token lifetimes undocumented |
+| Auth | OAuth 2.1 auth-code + PKCE, dynamic client registration, public clients, refresh tokens; **single scope `internal`**, no read-only scope [V, from public OAuth metadata; independently re-verified by the architect 2026-12-03 — unauthenticated GET on the endpoint returns 405, protected-resource and authorization-server metadata list only `internal`]; token lifetimes undocumented |
 | Approvals | Trade approvals off by default for MCP accounts, but "certain trades may still require your approval" (unspecified) [V] |
 | Account | Trades only in a dedicated "Agentic (MCP)" individual account; **agent gets read access to all the owner's Robinhood accounts** [V]; account may default to limited margin unless margin agreement deselected [V for built-in agent setup; unverified for MCP] |
 | Options tools | chains, instruments, real-time quotes, historicals, positions/orders, review/place/cancel option order, exercise [V] |
