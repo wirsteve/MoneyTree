@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -47,7 +48,7 @@ def order(**over: Any) -> dict[str, Any]:
 
 
 def ctx(**kw: Any) -> Context:
-    args: dict[str, Any] = {"limits": LIMITS, "now": WED_10AM_ET, "guard_verified": True}
+    args: dict[str, Any] = {"limits": LIMITS, "now": WED_10AM_ET, "guard_verified": True, "desk_mode": True}
     args.update(kw)
     return Context(**args)
 
@@ -287,3 +288,78 @@ def test_log_redacts_accounts() -> None:  # CLAUDE.md rule 2
         "account_number": "***",
         "legs": [{"account": "***", "x": 1}],
     }
+
+
+# ---------------- cloud desk (ADR-014) ----------------
+
+
+def test_writes_blocked_outside_desk_mode() -> None:  # ADR-014, CLAUDE.md rule 1
+    assert call(RH + "get_portfolio", desk_mode=False).allow
+    for tool in ("place_option_order", "cancel_option_order", "place_equity_order"):
+        d = call(RH + tool, order(action="sell_to_close"), desk_mode=False)
+        assert not d.allow and "ADR-014" in d.reasons[0]
+
+
+def test_unknown_state_blocks_opens_not_closes() -> None:  # GR-14, ADR-014
+    d = place(order(), state_known=False)
+    assert not d.allow and any("history" in r for r in d.reasons)
+    assert place(order(action="sell_to_close"), state_known=False).allow
+
+
+def test_hook_desk_mode_from_env_only(desk: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = json.dumps({"tool_name": RH + "cancel_option_order", "tool_input": {}})
+    monkeypatch.delenv("MONEYTREE_DESK", raising=False)
+    assert run_hook(monkeypatch, payload) == 2
+    monkeypatch.setenv("MONEYTREE_DESK", "1")
+    assert run_hook(monkeypatch, payload) == 0
+
+
+def test_hook_counts_remote_opens(desk: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # GR-14
+    monkeypatch.setenv("MONEYTREE_DESK", "1")
+    today = datetime.now(UTC).astimezone(hook.ET).date().isoformat()
+    remote = [
+        {"ts": f"{today}T00:00:0{i}+00:00", "date_et": today, "allow": True, "kind": "open"} for i in range(5)
+    ]
+    monkeypatch.setattr(hook, "remote_records", lambda: (remote, True))
+    payload = json.dumps({"tool_name": RH + "place_option_order", "tool_input": order()})
+    assert run_hook(monkeypatch, payload) == 2
+    rec = json.loads((desk / "logs" / "guard.jsonl").read_text().splitlines()[-1])
+    assert any("GR-14" in r for r in rec["reasons"])
+
+
+def test_hook_unreadable_remote_blocks_open(desk: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MONEYTREE_DESK", "1")
+    monkeypatch.setattr(hook, "remote_records", lambda: ([], False))
+    payload = json.dumps({"tool_name": RH + "place_option_order", "tool_input": order()})
+    assert run_hook(monkeypatch, payload) == 2
+
+
+def test_merge_records_dedupes_and_sorts() -> None:
+    a = {"ts": "2026-12-02T15:00:00+00:00", "x": 1}
+    b = {"ts": "2026-12-01T15:00:00+00:00", "x": 2}
+    assert hook.merge_records([a, b], [a]) == [b, a]
+
+
+def _git_repo(path: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True)  # noqa: S603,S607
+
+
+def test_publish_and_read_back_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    origin.mkdir()
+    work.mkdir()
+    _git_repo(origin, "init", "--bare", "-q")
+    _git_repo(work, "init", "-q")
+    _git_repo(work, "remote", "add", "origin", str(origin))
+    logs = work / "trading-desk" / "logs"
+    logs.mkdir(parents=True)
+    monkeypatch.setattr(hook, "REPO", work)
+    monkeypatch.setattr(hook, "LOG", logs / "guard.jsonl")
+    assert hook.remote_records() == ([], True)  # branch absent yet: known-empty
+    (logs / "guard.jsonl").write_text(json.dumps({"ts": "1", "kind": "open"}) + "\n")
+    (logs / "2026-12-02.md").write_text("run 1\n")
+    assert hook.publish() == 0
+    (logs / "guard.jsonl").write_text(json.dumps({"ts": "2", "kind": "open"}) + "\n")
+    assert hook.publish() == 0
+    records, ok = hook.remote_records()
+    assert ok and [r["ts"] for r in records] == ["1", "2"]

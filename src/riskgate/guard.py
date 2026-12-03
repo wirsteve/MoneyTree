@@ -67,6 +67,8 @@ class Context:
     halted: bool = False  # kill switch (GR-16)
     duplicate: bool = False  # identical order sent recently (GR-13)
     guard_verified: bool = False  # guard code + limits match owner-merged main (SR-03)
+    desk_mode: bool = False  # set only by the desk cloud environment, never by the session (ADR-014)
+    state_known: bool = True  # cross-run guard history could be read (ADR-014); False blocks opens
 
 
 def decide(tool_name: str, tool_input: dict[str, Any], ctx: Context) -> Decision:
@@ -84,6 +86,15 @@ def decide(tool_name: str, tool_input: dict[str, Any], ctx: Context) -> Decision
 def _robinhood(tool: str, inp: dict[str, Any], ctx: Context) -> Decision:
     if tool.startswith(READ_PREFIXES):
         return Decision(True, "read")
+    if not ctx.desk_mode:
+        return _block(
+            f"ADR-014: Robinhood tool '{tool}' only runs in a trading-desk session "
+            "(MONEYTREE_DESK=1 on the desk environment); development sessions never trade"
+        )
+    return _robinhood_write(tool, inp, ctx)
+
+
+def _robinhood_write(tool: str, inp: dict[str, Any], ctx: Context) -> Decision:
     if tool.startswith("cancel_"):
         return Decision(True, "cancel")  # cancelling only reduces risk
     if tool.startswith("place_") and ctx.duplicate:
@@ -151,6 +162,8 @@ def _session_checks(ctx: Context) -> list[str]:
     reasons: list[str] = []
     if not ctx.guard_verified:
         reasons.append("SR-03: guard code or limits differ from owner-merged main; opening orders disabled")
+    if not ctx.state_known:
+        reasons.append("GR-14: guard history from earlier desk runs is unreadable; opening orders disabled")
     if ctx.halted:
         reasons.append("GR-16: kill switch is on; only closing orders are allowed")
     if ctx.opens_today >= ctx.limits.max_opening_orders_per_day:
