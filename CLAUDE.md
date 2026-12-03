@@ -16,7 +16,7 @@ MoneyTree is a personal, autonomous options trading platform for one owner and o
 4. **Never weaken a production safeguard.** Do not raise limits or ceilings, add exemptions, skip checks, mark guardrail tests xfail/skip, or edit `config/limits.production.yaml` or `strategies/registry/approved/`. Changes to safeguards follow the `guardrail-change-control` skill.
 5. **The production order path contains no AI.** Nothing under the production plane may import `moneytree.research` or any LLM SDK (enforced by import-linter; do not edit those contracts to make a build pass).
 6. **Backtests follow the `options-backtest-integrity` skill.** Never present backtest results to the owner as a reason to trade without the validation gates in `VALIDATION_PLAN.md` §6.
-7. **Third-party code is untrusted until reviewed.** Before adding a dependency, skill, plugin or MCP server: review it, pin it, and record it in `SKILLS_INVENTORY.md`. Never install an MCP server that would hold broker trade credentials.
+7. **Third-party code is untrusted until reviewed.** Before adding a dependency, skill, plugin or MCP server: review it, pin it, and record it in `SKILLS_INVENTORY.md`. Never connect a broker MCP directly to an AI agent. Robinhood's MCP is reached only through the MoneyTree guard (ADR-003).
 
 ## Escalate to the owner (do not decide alone)
 Costs (data, hosting, paid services), anything touching real money or credentials, broker account settings, raising any risk limit, approving a strategy for production, regulatory/tax interpretations, and unresolved high risks. Everything else: decide, then record the reasoning in `DECISION_LOG.md` when it is architectural or hard to reverse.

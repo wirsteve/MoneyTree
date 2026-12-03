@@ -145,9 +145,16 @@ Automatic transitions: integrity failures (GR-17) → HALT; daily loss limit →
 ## 5. Broker integration (ADR-003)
 
 - All broker access goes through one interface, `BrokerAdapter` (`moneytree.execution.broker`): `get_account()`, `get_balances()` (incl. settled cash), `get_positions()`, `get_orders()`, `get_order_by_client_id()`, `place_order()`, `cancel_order()`, `get_option_chain()`, `get_quotes()`. No method for money movement exists (GR-02).
-- Implementations: `SimulatedBroker` (deterministic, used by backtests, replay and tests — includes fills, partials, rejects, timeouts, assignment), `TradierBroker` (proposed primary: documented REST API, personal access token, sandbox environment, multi-leg orders, order modify), and a contract-test suite every implementation must pass.
-- Robinhood's Trading MCP is **not** used as the execution venue at this time (ADR-003): single-leg only, no order modify, undocumented schemas/limits/token lifetime, no sandbox, a single all-powerful OAuth scope with read access to all of the owner's Robinhood accounts, possible unannounced manual-approval requirements, and a written-consent clause (Customer Agreement §29.1). It is re-evaluated each quarter.
-- **Account mode** (ADR-003, owner decision): *cash mode* (default) supports long options and cash-secured puts only, at every broker researched; *defined-risk mode* requires a margin-approved account operated with zero borrowing and limits multi-leg structures to European cash-settled index options (no early assignment, no share delivery).
+- **Broker: Robinhood Agentic Trading MCP** (ADR-003, owner decision), dedicated Agentic account, cash, single-leg orders.
+- `RobinhoodMcpBroker` is an MCP client of `agent.robinhood.com/mcp/trading`. The OAuth token lives only inside the guard/executor.
+- **MoneyTree guard (MCP proxy).** Claude agents connect to the guard, never to Robinhood. The guard:
+  - passes read tools through (quotes, chains, positions, orders, portfolio);
+  - exposes order tools only through the risk gate;
+  - pins every call to the Agentic account ID;
+  - never exposes `exercise_option` or any transfer function.
+- `SimulatedBroker` exposes the same tools, for tests, backtests and replay.
+- Contract tests compare Robinhood's live tool schemas against the pinned copy, and halt on any change.
+- Robinhood-side controls stay on: account isolation, a push notification per trade, the approvals toggle, and the one-tap disconnect.
 
 ## 6. Risk gate design (ADR-009)
 

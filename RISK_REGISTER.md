@@ -51,7 +51,7 @@ Scores are *residual* after the listed mitigations are implemented, with inheren
 
 | ID | Risk | L | I | Score | Mitigations | Owner | Status |
 |---|---|---|---|---|---|---|---|
-| R-40 | **Broker terms**: Robinhood §29.1 requires written consent to use its API package/develop products; its terms are framed for AI agents | 3 | 3 | 9 | Do not use Robinhood MCP for execution now (ADR-003); revisit only with written consent | Owner | Mitigated by ADR-003 |
+| R-40 | **Robinhood MCP is young**: undocumented limits and token lifetime, no sandbox, some trades may force manual approval | 3 | 3 | 9 | Use it the way it's designed (an AI agent client); pinned schema contract tests; `SimulatedBroker` for testing; start with approvals on and one contract; halt and alert on unexpected tool responses | Architect | Open |
 | R-41 | **Anthropic terms**: consumer-plan use in a trading decision path is prohibited; usage policy treats investment recommendations as high-risk | 1 | 3 | 3 | No LLM in production; research automation via API key; owner approves strategies (ADR-011) | Architect | Mitigated |
 | R-42 | **Wash sales across the owner's other accounts** (incl. IRAs) defer losses unexpectedly | 3 | 2 | 6 | Trade journal; wash-sale warning across accounts the owner lists; tax advisor | Owner | **Needs tax advisor** |
 | R-43 | **Tax treatment** (§1256 vs equity options, trader status, state tax) misunderstood | 2 | 2 | 4 | Tag positions by tax class; year-end export; tax advisor | Owner | **Needs tax advisor** |

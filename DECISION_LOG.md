@@ -8,7 +8,7 @@ Status values: **Accepted** (made by the architect within delegated authority) �
 |---|---|---|
 | 001 | Separate research, validation, approval and production planes; no AI in the order path | Accepted |
 | 002 | Python 3.13, uv, strict typing, enforced architecture contracts | Accepted |
-| 003 | Broker and account mode | **Proposed — owner decision** |
+| 003 | Broker: Robinhood Agentic Trading MCP, cash account, behind the MoneyTree guard | **Accepted — owner decision 2026-12-03** |
 | 004 | Market data sources | **Proposed — owner decision (cost)** |
 | 005 | Custom event-driven options backtester sharing production code | Accepted |
 | 006 | PostgreSQL append-only event log + Parquet/DuckDB data lake | Accepted |
@@ -32,8 +32,16 @@ Status values: **Accepted** (made by the architect within delegated authority) �
 **Decision.** Python 3.13 (constrained < 3.14 by ruptures/hmmlearn wheels), uv with committed lockfile, mypy strict, ruff, pytest + hypothesis, import-linter, bandit, pip-audit, GitHub Actions CI. `Decimal` for money in the order path.
 **Rationale.** Best ecosystem for quantitative finance; reference libraries (QuantLib, vollib) have Python bindings; strict typing and contracts make the code reviewable.
 
-## ADR-003 — Broker and account mode  ⚠️ Proposed — owner decision
-**Date:** 2026-12-03
+## ADR-003 — Broker and account mode
+**Date:** 2026-12-03 · **Status:** Accepted — owner decision
+
+**Owner decision (supersedes the Tradier recommendation below).** Use Robinhood's official Agentic Trading MCP (`https://agent.robinhood.com/mcp/trading`) with a dedicated Robinhood Agentic (MCP) account, funded manually, margin agreement **deselected** (cash). This is the integration Robinhood built for external agents, and Claude is a listed client. Consequences:
+- **Account mode: cash (Option A).** Robinhood MCP is single-leg only and agentic accounts don't offer margin borrowing, so the strategy set is long calls/puts and cash-secured puts.
+- **The MoneyTree guard sits between the agent and Robinhood.** The agent connects to a MoneyTree MCP endpoint, not to Robinhood directly. The guard holds the Robinhood OAuth token, passes read tools through, and runs every order tool through the deterministic risk gate first (GR-*). The agent never holds the Robinhood token, so it can't bypass the checks. The exercise, equity-order and account-scope rules are enforced in the guard.
+- **Robinhood's own controls are kept on top:** a separate account as the capital cap, a push notification for every trade, a one-tap disconnect in the Robinhood app (kill path c), and the trade-approvals toggle (on during the first live steps, off once validated).
+- The tool schemas are captured on the owner's first login and pinned. Contract tests flag any change to Robinhood's tools and halt trading.
+
+The original analysis follows for the record.
 **Context.** Robinhood is the owner's preferred broker. Research (sources in `docs/research/broker-and-regulatory-2026-12-03.md`):
 - Robinhood's sanctioned path is the **Trading MCP** (hosted MCP server, OAuth 2.1 + refresh token, launched in beta 2026-05-27, options added later in 2026) trading into a dedicated "Agentic (MCP)" account.
 - It **cannot place multi-leg options orders**, has **no order modify**, **no sandbox**, **no published API reference, rate limits or token lifetime**, a **single all-powerful OAuth scope** that also grants **read access to all of the owner's Robinhood accounts**, and "certain trades may still require your approval" even with approvals off (unspecified).

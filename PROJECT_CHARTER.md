@@ -74,7 +74,7 @@ The platform is for the owner's personal use in one dedicated, manually funded b
 
 ## 6. Constraints and assumptions
 
-- Account: one dedicated cash (non-margin) account. Robinhood was preferred, but its agent integration does not currently meet the requirements; Tradier is proposed and the account mode (cash vs. margin-approved-without-borrowing) is an open owner decision (`DECISION_LOG.md` ADR-003).
+- Account: one dedicated cash (non-margin) account. Robinhood Agentic (MCP) account, margin deselected, reached through the official Agentic Trading MCP behind the MoneyTree guard (`DECISION_LOG.md` ADR-003).
 - Starting capital: **to be set by the owner** (open item OI-1). Platform logic will be parameterized; strategy feasibility depends heavily on it (e.g. one cash-secured put on a USD 50 ETF needs ≈ USD 5,000 of settled cash; see `DECISION_LOG.md` ADR-003).
 - Historical data: options backtesting requires paid historical options data (estimated USD 0–100/month, see `SKILLS_INVENTORY.md` §4); this is an owner cost decision (OI-3).
 - Hosting: an always-on host is required for unattended operation (estimated USD 10–40/month); owner cost decision (OI-4).
