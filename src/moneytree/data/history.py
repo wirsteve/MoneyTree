@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import time
 import urllib.parse
 import urllib.request
@@ -28,6 +29,8 @@ class Bar:
     day: date
     open: float  # adjusted to the same basis as adj_close
     close: float  # adjusted close (total return basis)
+    high: float = math.nan  # adjusted like open; NaN in caches written before highs/lows were stored
+    low: float = math.nan
 
 
 def _parse(payload: dict[str, object]) -> list[Bar]:
@@ -36,11 +39,12 @@ def _parse(payload: dict[str, object]) -> list[Bar]:
     quote = result["indicators"]["quote"][0]
     adj = result["indicators"]["adjclose"][0]["adjclose"]
     bars: list[Bar] = []
-    for t, o, c, a in zip(ts, quote["open"], quote["close"], adj, strict=True):
-        if None in (o, c, a) or c <= 0:
+    rows = zip(ts, quote["open"], quote["close"], quote["high"], quote["low"], adj, strict=True)
+    for t, o, c, h, lo, a in rows:
+        if None in (o, c, h, lo, a) or c <= 0:
             continue  # holidays/halts return nulls
         ratio = a / c
-        bars.append(Bar(datetime.fromtimestamp(t, UTC).date(), o * ratio, a))
+        bars.append(Bar(datetime.fromtimestamp(t, UTC).date(), o * ratio, a, h * ratio, lo * ratio))
     return bars
 
 
@@ -70,16 +74,23 @@ def save(symbol: str, bars: list[Bar]) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     with p.open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["date", "open", "close"])
+        w.writerow(["date", "open", "close", "high", "low"])
         for b in bars:
-            w.writerow([b.day.isoformat(), f"{b.open:.6f}", f"{b.close:.6f}"])
+            w.writerow([b.day.isoformat(), *(f"{x:.6f}" for x in (b.open, b.close, b.high, b.low))])
     return p
 
 
 def load(symbol: str) -> list[Bar]:
     with path_for(symbol).open() as f:
         return [
-            Bar(date.fromisoformat(r["date"]), float(r["open"]), float(r["close"])) for r in csv.DictReader(f)
+            Bar(
+                date.fromisoformat(r["date"]),
+                float(r["open"]),
+                float(r["close"]),
+                float(r.get("high") or "nan"),
+                float(r.get("low") or "nan"),
+            )
+            for r in csv.DictReader(f)
         ]
 
 
