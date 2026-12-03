@@ -45,9 +45,12 @@ class Position:
 
 
 class Rule(Protocol):
-    name: str
-    universe: tuple[str, ...]
-    max_hold: int
+    @property
+    def name(self) -> str: ...
+    @property
+    def universe(self) -> tuple[str, ...]: ...
+    @property
+    def max_hold(self) -> int: ...
 
     def entry_score(self, ctx: Context, symbol: str) -> float | None: ...  # higher is better; None: no entry
 

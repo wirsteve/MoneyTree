@@ -18,7 +18,7 @@ import itertools
 import math
 from dataclasses import dataclass
 
-from moneytree.backtest.swing import Context, Position
+from moneytree.backtest.swing import Context, Position, Rule
 
 INDEX_ETFS = ("SPY", "QQQ", "IWM", "MDY", "DIA", "EFA", "EEM")
 TREND_DAYS = 200
@@ -120,7 +120,7 @@ class TurnOfMonth:
         return "tom" if nth >= 3 else None  # noqa: PLR2004  # decide on day 3, fill at day 4's open
 
 
-RULES = {
+RULES: dict[str, Rule] = {
     "M1": RsiPullback("M1", ("SPY",)),
     "M2": RsiPullback("M2", INDEX_ETFS),
     "M3": IbsReversion("M3", ("SPY", "QQQ")),

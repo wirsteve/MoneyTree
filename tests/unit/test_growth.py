@@ -86,3 +86,11 @@ def test_largest_safe_fraction_respects_halt_budget() -> None:  # CG-05
 def test_no_positive_fraction_when_expectancy_negative() -> None:
     rets = [0.01] * 5 + [-0.03] * 5
     assert g.largest_safe_fraction(rets, n_trades=100, capital=150.0, max_p_halt=0.05, reps=200) == 0.0
+
+
+def test_wilson_interval_known_value() -> None:
+    z2 = 1.959963984540054**2
+    assert g.wilson_interval(0, 10) == pytest.approx((0.0, z2 / (10 + z2)))  # analytic: x = 0
+    lo, hi = g.wilson_interval(13, 33)  # trader-timemachine example: 13 targets in 33 triggers
+    assert lo == pytest.approx(0.24683, abs=1e-5) and hi == pytest.approx(0.56317, abs=1e-5)
+    assert g.wilson_interval(0, 0) == (0.0, 1.0)

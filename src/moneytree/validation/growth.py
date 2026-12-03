@@ -180,3 +180,14 @@ def largest_safe_fraction(
             best = f
             break
     return best
+
+
+def wilson_interval(wins: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    """Wilson score interval for a win rate (Wilson 1927); (0, 1) when n == 0."""
+    if n == 0:
+        return 0.0, 1.0
+    p = wins / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return centre - half, centre + half
