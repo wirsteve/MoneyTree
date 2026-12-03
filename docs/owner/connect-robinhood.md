@@ -3,27 +3,34 @@
 Everything is done in a web browser and the Robinhood app. Claude never sees your Robinhood password
 or token: you log in on Robinhood's own page and Robinhood gives Claude a token directly.
 
-## 1. Robinhood app: create the agent account (about 5 minutes)
-1. In the Robinhood app, open the agentic trading setup ("Onboarding an external agent" in Robinhood Help).
-2. Create the dedicated **Agentic (MCP)** account. **Deselect the margin agreement** so it is a cash account.
-3. Enable options trading on that account (Level 2: buying calls/puts and cash-secured puts).
-4. Fund it with only what you are prepared to put at risk. This separate account is the hard cap on
-   what the desk can lose.
-5. Keep **trade approvals ON** for now: Robinhood will push you a notification for each trade to approve.
+## 1. claude.ai: add the connector and open the MCP account (about 5–10 minutes)
+For external agents, the connection starts from Claude, not from the Robinhood app. The separate
+Agentic (MCP) account is opened during the Robinhood login (Robinhood help: "Onboarding an external agent").
+You need an existing Robinhood individual investing account in good standing.
 
-## 2. claude.ai: add the connector (about 2 minutes)
 1. In a browser, sign in to claude.ai and go to **Settings → Connectors**
    (direct link: https://claude.ai/customize/connectors).
-2. Click **Add custom connector**.
-3. Fill in:
+2. Click **Add custom connector** and fill in:
    - **Name:** `Robinhood`. The name must contain "Robinhood": the MoneyTree guard uses it to recognise
      Robinhood tools.
    - **URL:** `https://agent.robinhood.com/mcp/trading`
-   - Leave the advanced/OAuth fields empty. Robinhood registers the client automatically.
-4. Click **Add**, then **Connect**. A Robinhood login page opens. Sign in and approve access.
-5. If claude.ai shows per-tool permissions for the connector, set the order tools (`place_*`,
-   `cancel_*`) to **ask before use** and **never allow** anything named exercise, transfer, deposit
-   or withdraw.
+   - Leave the advanced/OAuth fields empty. Robinhood registers the client automatically
+     (verified from its public OAuth metadata).
+3. Click **Add**, then **Connect**. A Robinhood login page opens. Sign in.
+4. Robinhood prompts you to **open an MCP account**. Follow the on-screen onboarding:
+   - If a **margin agreement** checkbox appears, **deselect it** so the account is cash. Robinhood's
+     built-in-agent flow selects it by default; the external-agent pages don't say either way.
+   - Approve access for Claude.
+5. If claude.ai shows per-tool permissions for the connector, set `place_*` / `cancel_*` to
+   **ask before use** and **never allow** anything named exercise, transfer, deposit or withdraw.
+
+## 2. Robinhood app: safety settings on the new MCP account (about 2 minutes)
+1. **Trade approvals are OFF by default for MCP accounts.** Turn them on: select the **MCP** account tab
+   → tap your connected agent (**Agent Settings**) → **Safety Controls** → **Trade approvals** on.
+2. Funding: the agent can only trade money deposited into the MCP account. Leave it empty during
+   read-only verification. Fund it only when you authorise live trading.
+3. Options access: if the MCP account has no options approval yet, apply in the app (Level 2 is enough:
+   buying calls/puts and cash-secured puts). Multi-leg orders are not available to agents anyway.
 
 ## 3. Start a new Claude Code session on MoneyTree
 Connectors load only when a session starts. Open https://claude.ai/code, choose the **MoneyTree**
