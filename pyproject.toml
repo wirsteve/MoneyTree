@@ -1,0 +1,114 @@
+[project]
+name = "moneytree"
+version = "0.0.1"
+description = "Personal autonomous options trading platform: research, validation and deterministic execution with an independent risk gate."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+license = { text = "Proprietary - personal use" }
+# Runtime dependencies are added per phase, pinned exactly, and recorded in SKILLS_INVENTORY.md.
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "hypothesis==6.170.27",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "import-linter==2.17",
+    "pip-audit==2.10.1",
+    "bandit==1.9.4",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/moneytree", "src/riskgate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs network or external services (never live brokerage)",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+# Vendored third-party skills must stay byte-identical to their pinned upstream (SKILLS_INVENTORY.md).
+extend-exclude = [".claude/skills/property-based-testing", ".claude/skills/differential-review"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "DTZ", "PL"]
+ignore = ["PLR0913"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["moneytree", "riskgate"]
+
+# ---------------------------------------------------------------------------
+# Architecture contracts (ARCHITECTURE.md §3). CI fails if any are broken.
+# ---------------------------------------------------------------------------
+[tool.importlinter]
+root_packages = ["moneytree", "riskgate"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Production plane never imports the AI research plane"
+type = "forbidden"
+source_modules = [
+    "moneytree.data",
+    "moneytree.analytics",
+    "moneytree.strategies",
+    "moneytree.execution",
+    "moneytree.positions",
+    "moneytree.monitoring",
+    "moneytree.command_center",
+    "riskgate",
+]
+forbidden_modules = ["moneytree.research"]
+
+[[tool.importlinter.contracts]]
+name = "Risk gate is independent of everything except shared common types"
+type = "forbidden"
+source_modules = ["riskgate"]
+forbidden_modules = [
+    "moneytree.data",
+    "moneytree.analytics",
+    "moneytree.research",
+    "moneytree.backtest",
+    "moneytree.validation",
+    "moneytree.strategies",
+    "moneytree.execution",
+    "moneytree.positions",
+    "moneytree.monitoring",
+    "moneytree.reporting",
+    "moneytree.command_center",
+]
+
+[[tool.importlinter.contracts]]
+name = "Strategies emit intents only; they cannot reach broker adapters"
+type = "forbidden"
+source_modules = ["moneytree.strategies"]
+forbidden_modules = ["moneytree.execution"]
+
+[[tool.importlinter.contracts]]
+name = "Production plane never imports LLM SDKs"
+type = "forbidden"
+source_modules = [
+    "moneytree.data",
+    "moneytree.analytics",
+    "moneytree.strategies",
+    "moneytree.execution",
+    "moneytree.positions",
+    "moneytree.monitoring",
+    "riskgate",
+]
+forbidden_modules = ["anthropic", "openai", "claude_agent_sdk", "mcp"]

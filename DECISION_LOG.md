@@ -1,0 +1,107 @@
+# Decision Log
+
+Architecture Decision Records (ADRs) and review findings. Newest decisions are appended; superseded decisions are marked, never deleted.
+
+Status values: **Accepted** (made by the architect within delegated authority) · **Proposed — owner decision** (material; awaiting owner) · **Superseded**.
+
+| ADR | Title | Status |
+|---|---|---|
+| 001 | Separate research, validation, approval and production planes; no AI in the order path | Accepted |
+| 002 | Python 3.13, uv, strict typing, enforced architecture contracts | Accepted |
+| 003 | Broker and account mode | **Proposed — owner decision** |
+| 004 | Market data sources | **Proposed — owner decision (cost)** |
+| 005 | Custom event-driven options backtester sharing production code | Accepted |
+| 006 | PostgreSQL append-only event log + Parquet/DuckDB data lake | Accepted |
+| 007 | Command center, authentication and notifications | Accepted (provider cost ≤ USD 10/mo) |
+| 008 | Hosting and deployment | **Proposed — owner decision (cost)** |
+| 009 | Independent risk gate as separate process with signed approvals and hard ceilings | Accepted |
+| 010 | Minimal skill set: two custom, two vendored | Accepted |
+| 011 | LLM usage boundaries and Anthropic terms | Accepted (owner to note) |
+| 012 | Controlled release replaces extended paper trading | Accepted |
+
+---
+
+## ADR-001 — Plane separation; no AI in the order path
+**Date:** 2026-12-03 · **Status:** Accepted
+**Context.** The owner requires that safeguards be enforced by deterministic software independently of the AI and that the AI cannot bypass or modify production safeguards. Anthropic's Usage Policy treats personalised investment recommendations as high-risk but excludes "applying fixed rules with no model judgment" and "carrying out a decision a person already made". Anthropic's Consumer Terms prohibit relying on the consumer services to buy or sell securities.
+**Decision.** Four planes (ARCHITECTURE §3). Production contains no LLM SDK and cannot import the research plane (import-linter, verified to catch violations). AI output reaches production only as an owner-approved, independently validated, versioned strategy spec deployed by an owner-approved release.
+**Consequences.** Strategies must be expressible as deterministic rules. Adaptive behaviour comes from research proposals, not runtime AI judgment. Slower iteration, much smaller blast radius.
+
+## ADR-002 — Language and tooling
+**Date:** 2026-12-03 · **Status:** Accepted
+**Decision.** Python 3.13 (constrained < 3.14 by ruptures/hmmlearn wheels), uv with committed lockfile, mypy strict, ruff, pytest + hypothesis, import-linter, bandit, pip-audit, GitHub Actions CI. `Decimal` for money in the order path.
+**Rationale.** Best ecosystem for quantitative finance; reference libraries (QuantLib, vollib) have Python bindings; strict typing and contracts make the code reviewable.
+
+## ADR-003 — Broker and account mode  ⚠️ Proposed — owner decision
+**Date:** 2026-12-03
+**Context.** Robinhood is the owner's preferred broker. Research (sources in `docs/research/broker-and-regulatory-2026-12-03.md`):
+- Robinhood's sanctioned path is the **Trading MCP** (hosted MCP server, OAuth 2.1 + refresh token, launched in beta 2026-05-27, options added later in 2026) trading into a dedicated "Agentic (MCP)" account.
+- It **cannot place multi-leg options orders**, has **no order modify**, **no sandbox**, **no published API reference, rate limits or token lifetime**, a **single all-powerful OAuth scope** that also grants **read access to all of the owner's Robinhood accounts**, and "certain trades may still require your approval" even with approvals off (unspecified).
+- Customer Agreement (rev. 2026-11-02) §29.1: "You may not use the API Package or develop Licensee Products without Robinhood's express written consent"; §29.8 frames the product around *AI* agents. Whether a deterministic, non-AI program calling the MCP is permitted is unclear.
+- There is no official Robinhood REST API for equities/options; unofficial libraries (e.g. robin_stocks) are excluded (BR-01).
+- **Independently verified:** pure **cash accounts do not permit option spreads** at Robinhood, Tradier or tastytrade — only long calls/puts, covered calls and cash-secured puts. Defined-risk spreads require a margin-approved account everywhere researched. (A research agent initially reported otherwise for Tradier; Tradier's own help centre contradicts it.)
+
+**Decision part 1 — broker (recommended).** Do **not** use Robinhood as the execution venue now. It cannot meet BR-02 – BR-04 reliably and its terms are ambiguous for this use. Proposed primary: **Tradier** (documented REST API, personal access token suitable for unattended servers, sandbox, multi-leg orders, order modify, real-time options data for account holders, ~USD 10/mo Pro plan with USD 0 equity-option commissions; Greeks/IV only hourly, so we compute our own). Fallback: **tastytrade** (non-expiring OAuth refresh tokens, sandbox, options-centric API). The adapter interface (ARCHITECTURE §5) keeps the choice reversible. Robinhood is re-evaluated quarterly; it becomes viable if it publishes an API reference, scoped/read-only tokens, multi-leg support and written consent for non-AI clients.
+Open verification before committing: Tradier personal-token expiry, index-option fees, and that a dedicated login can be limited to this one account.
+
+**Decision part 2 — account mode (owner must choose).**
+| | Option A — Cash mode (default until decided) | Option B — Defined-risk mode |
+|---|---|---|
+| Account | Pure cash account | Margin-approved account, software forbids any borrowing |
+| Structures | Long calls/puts; cash-secured puts | A + vertical spreads and iron condors on **European cash-settled index options (XSP/SPX)** only |
+| Worst case per position | Long: premium. CSP: strike × 100 − premium (large) | Width × 100 − credit (small, fixed) |
+| Capital needed per position | CSP on a USD 50 ETF ≈ USD 5,000 | USD 5-wide XSP spread ≈ USD 500 |
+| Assignment risk | Early assignment on CSPs possible (handled by GR-07) | None (European, cash-settled) |
+| Fits charter as written? | Yes | **No** — requires amending "never use margin" to "never borrow; margin approval only to permit fully cash-collateralised defined-risk spreads" |
+| Architect's view | Safe and compliant, but the strategy space is narrow: long options tend to carry negative expected value; CSPs carry large (though fully collateralised) tail losses and need more capital | Better risk shape per dollar and the most researched systematic options strategies; residual risks: broker margin mechanics, the account *could* borrow if software failed (mitigated by GR-03 halt on any debit and by the broker's own buying-power checks) |
+
+**Recommendation.** Build for both (the risk gate is mode-aware); run Phase 7 research on both strategy sets; owner decides with backtest evidence in hand. Until then the platform is configured for Option A.
+
+## ADR-004 — Market data  ⚠️ Proposed — owner decision (cost)
+**Decision.** Historical: **ThetaData Options Standard** (USD 80/mo; tick NBBO from 2016, IV + first-order Greeks) as primary; **ORATS Delayed** (USD 199/mo) for one to two months as an independent cross-check and for 2007–2015 history, or a one-off historicaloptiondata.com purchase. Live: broker real-time quotes and chains; our own IV/Greeks. Estimated USD 80–130/mo steady state + ~USD 400 one-off.
+**Rejected.** Alpaca (history from 2024 only), Massive/Polygon (NBBO only at USD 199 tier), Databento as primary (no Greeks, pay-per-byte), Cboe DataShop (opaque, expensive — revisit if audit-grade SPX data is needed).
+**Open checks.** ThetaData index add-on price, local-archive rights, delisted-underlying coverage.
+
+## ADR-005 — Custom options backtester
+**Date:** 2026-12-03 · **Status:** Accepted
+**Context.** No maintained open-source engine models multi-leg US options realistically end to end: NautilusTrader has spreads and expiry settlement but no early assignment and is mid-2.0 migration (LGPL); QuantConnect LEAN is the most complete but is C#, ties data to its cloud and shows spurious index-option assignments; optopsy (AGPL) is EOD-only with no assignment model; backtrader is unmaintained.
+**Decision.** Build a deterministic event-driven backtester on Parquet/DuckDB that **reuses production code** — strategy modules, position-manager exit rules and `riskgate` — so validated behaviour equals production behaviour. Use optopsy/LEAN only for independent sanity checks. Re-evaluate NautilusTrader once 2.0 is stable.
+
+## ADR-006 — Persistence
+**Decision.** PostgreSQL for operational state with an append-only event table (UPDATE/DELETE revoked for application roles) and derived state rebuilt from events; Parquet + DuckDB for historical research data. Nightly encrypted off-host backups.
+**Rationale.** Multiple processes write concurrently; strong audit requirements; seven-year retention.
+
+## ADR-007 — Command center, authentication, notifications
+**Decision.** FastAPI with server-rendered HTML/HTMX as an installable PWA (no SPA build chain); passkey (WebAuthn) login; reachable only over the owner's private Tailscale network (free personal tier) — no public dashboard. One public endpoint accepts only signed, single-use kill actions from notifications. Push notifications via **ntfy** (self-hostable, action buttons) or Pushover (USD 5 one-off) with email fallback for critical alerts.
+**Rationale.** Minimal attack surface, mobile-first, no app-store development, kill switch works from a lock-screen notification.
+
+## ADR-008 — Hosting and deployment  ⚠️ Proposed — owner decision (cost)
+**Decision.** One small VM in a US-East region (2 vCPU / 4 GB; ~USD 10–25/mo, provider chosen in Phase 5), Docker Compose with one container per component, read-only filesystems, outbound allowlist, host-level encrypted secrets; external dead-man heartbeat service (free tier) so host death alerts the owner; deploys only from tagged releases approved by the owner in a protected GitHub environment; automatic rollback when IQ checks fail.
+**Rejected.** Serverless (awkward for long-lived reconciliation and stateful order handling); the owner's own computer (violates OX-06); Kubernetes (operational burden).
+
+## ADR-009 — Independent risk gate
+**Decision.** Separate package, process, container and OS user. Pure check functions; three limit layers (code ceilings ≥ owner-approved limits ≥ strategy limits); Ed25519-signed, 30-second, intent-hash-bound approvals verified by the executor, which also re-checks ceilings; fail-closed kill state; can tighten but never loosen limits automatically.
+**Rationale.** A defect or compromise in strategy or execution code cannot produce an order the gate did not approve; the executor cannot forge approvals.
+
+## ADR-010 — Skill set
+**Decision.** Adopt only: `options-backtest-integrity` and `guardrail-change-control` (custom, RED/GREEN-tested with subagents), Trail of Bits `property-based-testing` and `differential-review` (vendored at a pinned commit after full review), plus the already-present superpowers plugin and built-in review commands. Reject all broker MCPs for AI use. Details and evidence: `SKILLS_INVENTORY.md`.
+**Rationale.** Project conventions belong in `CLAUDE.md` and mechanical rules in CI; skills are reserved for judgment-heavy disciplines where baseline agents demonstrably failed.
+
+## ADR-011 — LLM usage boundaries
+**Decision.** LLMs are used for development and research only. Any scheduled/automated research agent uses an Anthropic **API key under the Commercial Terms**, not a consumer subscription (Consumer Terms §3 prohibit relying on the consumer services to buy or sell securities and prohibit automated access other than via API key). LLM output never reaches production except as owner-approved, independently validated strategy versions.
+**Owner note.** Anthropic's Usage Policy (effective 2026-11-12) classes personalised investment recommendations as high-risk, requiring meaningful review by a qualified person. Our design keeps decisions deterministic and owner-approved, which aligns with the policy's exclusions; the owner should be aware that the owner is the human reviewer of strategy approvals.
+
+## ADR-012 — Controlled release instead of extended paper trading
+**Decision.** VALIDATION_PLAN §8: 10-day shadow mode (no orders), then a one-contract live shakedown with ≤ USD 100 per-position max loss, then a 25/50/100% sizing ramp, each with owner sign-off.
+**Rationale.** The owner does not require extended paper trading; these short steps validate what backtests and sandboxes cannot (real fills, fees, broker rejects, settlement timing, notifications) at minimal cost.
+
+---
+
+## Review findings log
+
+| ID | Date | Source | Severity | Finding | Resolution |
+|---|---|---|---|---|---|
+| RF-001 | 2026-12-03 | Architect verification | High | Research agent claimed Tradier allows spreads in cash accounts; Tradier's help centre says spreads require margin | Corrected in ADR-003; account-mode decision escalated |
+| RF-002 | 2026-12-03 | Skill review | Medium | Vendored `differential-review` delegated to an uninstalled agent and two uninstalled skills | Marked local adaptation section added (SKILLS_INVENTORY §6) |
+| RF-003 | 2026-12-03 | Skill review | Medium | `guardrail-change-control` allowed "bug fixes" to checks, a loophole for loosening | Added test-for-loosening rule |
+| RF-004 | 2026-12-03 | Settings review | Low | `./`-anchored deny rules depend on session working directory | Owner action OA-1 |

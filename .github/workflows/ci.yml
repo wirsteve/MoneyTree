@@ -1,0 +1,33 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # CI must never have brokerage credentials. Any job that sees one is misconfigured.
+      MONEYTREE_ENV: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync --group dev --frozen
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Type check
+        run: uv run mypy
+      - name: Architecture contracts (plane separation)
+        run: uv run lint-imports
+      - name: Tests
+        run: uv run pytest
+      - name: Static security scan
+        run: uv run bandit -q -r src
+      - name: Dependency vulnerability audit
+        run: |
+          uv export --frozen --no-emit-project --format requirements-txt --group dev -o "$RUNNER_TEMP/req.txt"
+          uv run pip-audit --strict --progress-spinner off -r "$RUNNER_TEMP/req.txt"

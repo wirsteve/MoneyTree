@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+dist/
+build/
+*.egg-info/
+
+# Secrets — never commit. Live credentials never live in this repository at all.
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*token*.json
+credentials*.json
+
+# Local data (large, licensed, or private)
+data/raw/
+data/cache/
+*.parquet
+*.duckdb
+*.sqlite
+*.db
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
