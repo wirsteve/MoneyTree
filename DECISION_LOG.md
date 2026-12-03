@@ -186,6 +186,29 @@ third-party code in any order path.
 
 ---
 
+## ADR-017 — Owner-directed live trial: M1 on SPY at the ruin-constrained size
+**Date:** 2026-12-03 · **Status:** Proposed. Takes effect when the owner merges CR-2026-12-03-etf-buys to `main`.
+**Context.** The owner directed: "you will be auto day trading without me, figure it out", with any
+instrument and USD 150. Study v2 found no strategy that passes every gate. The near-misses C2 and M1
+fail only G4. At USD 150, only fractional-share ETFs are feasible.
+**Decision.**
+- The desk runs M1 (RSI(2) pullback, SPY) live through `moneytree.desk.etf`, unchanged from the
+  pre-registration.
+- Size: k = 0.33 of equity, from settled cash only; at most one position.
+- New positions halt at USD 120 (G16).
+- Each desk run executes the plan once, shortly after the open.
+- The guard change that permits the buys is a change request (CR-2026-12-03-etf-buys). The owner applies
+  and merges it; the AI does not apply it (guardrail-change-control). This keeps "a person turns this on"
+  true.
+**Not "day trading".** No tested rule has an intraday edge. In a cash account, a dollar can buy only once
+per settlement cycle, so intraday round trips would mostly sit idle waiting for T+1. M1 holds about 2.5
+days and trades about 8 times a year.
+**Expectation, stated to the owner.** The three-year median is USD 153.84 (5th–95th percentile:
+146.89–160.91) in backtest. Live results may be worse: the rule is unvalidated (G4), and
+`VALIDATION_PLAN` §9 monitoring applies.
+**Owner-level items.** ADR-011: automated trading through a consumer Claude plan may conflict with the
+Consumer Terms (OA-7).
+
 ## Review findings log
 
 | ID | Date | Source | Severity | Finding | Resolution |

@@ -11,7 +11,14 @@ Schema (JSON, all prices as strings or numbers in USD, dates ISO):
   "open_orders": [{"id": "abc", "created_at": "2026-12-03T14:40:00+00:00"}],
   "underlyings": {"IWM": "230.12"},
   "chains": {"IWM": [{"option_type": "put", "strike": "215", "expiration": "2027-01-15",
-                      "bid": "1.10", "ask": "1.20", "volume": 120, "open_interest": 3000}]}
+                      "bid": "1.10", "ask": "1.20", "volume": 120, "open_interest": 3000}]},
+  # ETF desk (optional; moneytree.desk.etf):
+  "total_equity": "150.00",                    # account value: cash (settled or not) + positions
+  "equity_positions": [{"symbol": "SPY", "quantity": "0.0812", "avg_price": "601.20",
+                        "opened_on": "2026-12-01"}],   # opened_on: acquisition date of the lot
+  "equity_quotes": {"SPY": {"bid": "604.10", "ask": "604.14"}},
+  "bars": {"SPY": [{"date": "2026-12-02", "open": "600.1", "high": "605.0", "low": "598.7",
+                    "close": "604.2"}]}       # daily bars, oldest first, as Robinhood returns them
 }
 """
 
@@ -104,6 +111,29 @@ class OpenOrder:
 
 
 @dataclass(frozen=True)
+class EquityPosition:
+    symbol: str
+    quantity: Decimal  # fractional shares allowed
+    avg_price: Decimal
+    opened_on: date | None
+
+
+@dataclass(frozen=True)
+class EquityQuote:
+    bid: Decimal
+    ask: Decimal
+
+
+@dataclass(frozen=True)
+class DailyBar:
+    day: date
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+
+
+@dataclass(frozen=True)
 class Snapshot:
     as_of: datetime
     free_settled_cash: Decimal
@@ -112,6 +142,10 @@ class Snapshot:
     open_orders: tuple[OpenOrder, ...]
     underlyings: dict[str, Decimal]
     chains: dict[str, tuple[Quote, ...]]
+    total_equity: Decimal | None = None
+    equity_positions: tuple[EquityPosition, ...] = ()
+    equity_quotes: dict[str, EquityQuote] | None = None
+    bars: dict[str, tuple[DailyBar, ...]] | None = None
 
 
 def _quote(symbol: str, raw: dict[str, Any], what: str) -> Quote:
@@ -125,6 +159,52 @@ def _quote(symbol: str, raw: dict[str, Any], what: str) -> Quote:
         volume=int(raw.get("volume") or 0),
         open_interest=int(raw.get("open_interest") or 0),
     )
+
+
+def _equity_position(raw: dict[str, Any], what: str) -> EquityPosition:
+    qty = _dec(raw.get("quantity"), f"{what}.quantity")
+    if qty <= 0:
+        raise SnapshotError(f"{what}.quantity must be positive")
+    opened = raw.get("opened_on")
+    return EquityPosition(
+        symbol=str(raw.get("symbol", "")).upper(),
+        quantity=qty,
+        avg_price=_dec(raw.get("avg_price"), f"{what}.avg_price"),
+        opened_on=_date(opened, f"{what}.opened_on") if opened else None,
+    )
+
+
+def _bar(raw: dict[str, Any], what: str) -> DailyBar:
+    return DailyBar(
+        day=_date(raw.get("date") or raw.get("begins_at"), f"{what}.date"),
+        open=_dec(raw.get("open") or raw.get("open_price"), f"{what}.open"),
+        high=_dec(raw.get("high") or raw.get("high_price"), f"{what}.high"),
+        low=_dec(raw.get("low") or raw.get("low_price"), f"{what}.low"),
+        close=_dec(raw.get("close") or raw.get("close_price"), f"{what}.close"),
+    )
+
+
+def _equity_fields(data: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if data.get("total_equity") is not None:
+        out["total_equity"] = _dec(data["total_equity"], "total_equity")
+    out["equity_positions"] = tuple(
+        _equity_position(p, f"equity_positions[{i}]")
+        for i, p in enumerate(data.get("equity_positions") or [])
+    )
+    if data.get("equity_quotes") is not None:
+        out["equity_quotes"] = {
+            k.upper(): EquityQuote(
+                _dec(q.get("bid"), f"equity_quotes.{k}.bid"), _dec(q.get("ask"), f"equity_quotes.{k}.ask")
+            )
+            for k, q in data["equity_quotes"].items()
+        }
+    if data.get("bars") is not None:
+        out["bars"] = {
+            k.upper(): tuple(_bar(b, f"bars.{k}[{i}]") for i, b in enumerate(rows))
+            for k, rows in data["bars"].items()
+        }
+    return out
 
 
 def parse(data: dict[str, Any]) -> Snapshot:
@@ -162,4 +242,5 @@ def parse(data: dict[str, Any]) -> Snapshot:
             k.upper(): _dec(v, f"underlyings.{k}") for k, v in (data.get("underlyings") or {}).items()
         },
         chains=chains,
+        **_equity_fields(data),
     )

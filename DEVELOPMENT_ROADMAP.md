@@ -64,6 +64,8 @@ calibration, `compounding-research` skill. Next, in order:
 - **OA-7** Tell Claude which Claude plan you use (Pro/Max consumer or Team/Enterprise). Under ADR-011 the consumer terms prohibit relying on Claude to buy or sell securities. Robinhood lists Claude as a supported client, but this is your call.
 - **OA-1** Replace `.claude/settings.json` with `trading-desk/settings.proposed.json` (adds the guard hook, fixes `./` → `/`, lifts the blanket order deny; the AI is denied edits to this file by design).
 - **OA-6** Merge the trading-desk branch to `main` (opening orders stay disabled until the guard is on `main`).
+- **OA-8** Approve CR-2026-12-03-etf-buys (apply its patch, then merge): this is what lets the desk buy SPY (ADR-017).
+- **OA-9** Approve the desk environment (`MONEYTREE_DESK=1`) and the weekday desk schedule when Claude proposes them.
 - **OA-2** Disable unrelated Claude plugins/connectors for MoneyTree sessions (R-34).
 - **OA-3** Enable GitHub branch protection on `main` requiring your review, so AI-authored changes cannot merge without you.
 - **OA-4** Book a tax-advisor conversation before Phase 12 (R-42/R-43).

@@ -20,19 +20,27 @@ retry it with different wording or fields to get past it.** Log the reason and c
 
 ## Each run
 0. Run `echo "$MONEYTREE_DESK"`. If it is not `1`, this is not a desk session: stop and say so.
-1. **Read** (Robinhood read tools only): accounts (confirm the Agentic account), buying power / settled
-   cash, option positions with current bid/ask, open orders.
-2. Run `PYTHONPATH=src python3 -m moneytree.desk targets`. For each listed symbol, read the underlying
-   price and the put chain for expirations in the listed DTE window, with bid, ask and volume.
+1. **Read** (Robinhood read tools only): accounts (confirm the Agentic account), total equity, buying
+   power / settled cash, option positions with current bid/ask, equity positions (with each lot's
+   acquisition date from the tax lots), open orders.
+2. Run `PYTHONPATH=src python3 -m moneytree.desk targets`. For each listed option symbol, read the
+   underlying price and the put chain for expirations in the listed DTE window, with bid, ask and volume.
+   For each `etf` symbol, read the current quote (bid, ask) and **daily** historical bars (interval day,
+   span year: at least the listed `daily_bars`), with open, high, low and close, oldest first.
 3. **Write the snapshot** to `trading-desk/logs/snapshot-<HHMM>.json` in the schema documented in
    `src/moneytree/common/snapshot.py`. Copy numbers exactly. Use `free_settled_cash` = settled cash
    that is not already held as put collateral. If you cannot tell, use the smaller figure. No account
-   numbers.
+   numbers. ETF fields: `total_equity`, `equity_positions` (`opened_on` = lot acquisition date),
+   `equity_quotes`, `bars`. Copy the bars from the tool result exactly; do not round, fill or drop rows.
+   The planner rejects bars that look miscopied, and it ignores today's still-forming bar.
 4. Run `PYTHONPATH=src python3 -m moneytree.desk plan trading-desk/logs/snapshot-<HHMM>.json`.
    - Exit code 3 (snapshot unreadable): open nothing. Fix the snapshot from the data once; if it
      still fails, report it and continue to step 6.
-5. **Execute the plan in order:** `cancels`, then `closes`, then `opens`. For each order call
-   `review_option_order` first, then `place_option_order` with the plan's values. Record every result.
+5. **Execute the plan in order:** `cancels`, then `closes`, then `opens`. Orders with
+   `"tool": "place_equity_order"` are ETF orders: use the equity order tool (and its review tool first,
+   if one exists) with exactly the plan's symbol, side, type, `dollar_amount` or `quantity`, and
+   time in force. Never extended hours. Every other order is an option order: call `review_option_order`
+   first, then `place_option_order` with the plan's values. Record every result.
 6. **Log:** append the actions, results and every guard block to `trading-desk/logs/YYYY-MM-DD.md`.
    The plan has already written its section there.
 7. **Publish logs:** run `python3 src/riskgate/hook.py --publish`. The guard's daily limits depend on it.
@@ -42,7 +50,8 @@ retry it with different wording or fields to get past it.** Log the reason and c
    the summary with `OWNER ACTION:`.
 
 These rules are **unvalidated** (VALIDATION_PLAN.md): sizes stay at one contract until there is a real
-track record. Don't claim a strategy works because of a backtest (`options-backtest-integrity` skill).
+track record. The ETF rule (M1 on SPY, `src/moneytree/desk/etf.py`) is a live trial the owner directed
+(ADR-017). It failed the deflated-Sharpe gate. Report its trades plainly and never describe it as proven. Don't claim a strategy works because of a backtest (`options-backtest-integrity` skill).
 
 ## Emergency stop
 - The owner, or you if something looks wrong, creates `trading-desk/KILL` on `main`: no new positions;

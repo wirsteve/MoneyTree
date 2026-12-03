@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from moneytree.common.snapshot import SnapshotError, parse
+from moneytree.desk import etf
 from moneytree.desk.plan import build
 from moneytree.desk.report import render
 from moneytree.positions.exits import ET
@@ -35,7 +36,14 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(UTC)
     if args.cmd == "targets":
         print(
-            json.dumps({"symbols": list(limits.watchlist), "option_type": "put", "dte": [MIN_DTE, MAX_DTE]})
+            json.dumps(
+                {
+                    "symbols": list(limits.watchlist),
+                    "option_type": "put",
+                    "dte": [MIN_DTE, MAX_DTE],
+                    "etf": {"symbols": [etf.SYMBOL], "daily_bars": etf.MIN_BARS + 10},
+                }
+            )
         )
         return 0
     try:

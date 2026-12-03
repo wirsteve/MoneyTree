@@ -13,6 +13,7 @@ from decimal import ROUND_UP, Decimal
 from typing import Any
 
 from moneytree.common.snapshot import Position, Snapshot
+from moneytree.desk.etf import plan_etf
 from moneytree.positions.exits import ET, Exit, evaluate_all
 from moneytree.strategies.csp import NICKEL, PENNY, PENNY_LIMIT, Candidate, select, tick_round_down
 from riskgate.guard import MARKET_CLOSE, MARKET_OPEN, SATURDAY, Context, decide
@@ -117,7 +118,18 @@ def build(snap: Snapshot, limits: Limits, now: datetime, *, halted: bool) -> Pla
             plan.exceptions.append(f"close refused by guard pre-check: {d.reasons}")
 
     _plan_opens(plan, snap, limits, now, halted=halted, ctx=check_ctx)
+    etf = plan_etf(snap, now, ctx=check_ctx, opens_allowed=_session_ok(snap, now, halted=halted))
+    plan.closes += etf.closes
+    plan.opens += etf.opens
+    plan.notes += etf.notes
+    plan.exceptions += etf.exceptions
     return plan
+
+
+def _session_ok(snap: Snapshot, now: datetime, *, halted: bool) -> bool:
+    """Same conditions _plan_opens applies to options; its notes already explain a False."""
+    stale = now - snap.as_of > MAX_SNAPSHOT_AGE or snap.as_of > now + timedelta(minutes=1)
+    return not halted and market_open(now) and not stale
 
 
 def _plan_opens(

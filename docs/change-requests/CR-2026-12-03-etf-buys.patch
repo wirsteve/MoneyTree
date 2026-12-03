@@ -1,0 +1,267 @@
+diff --git a/src/riskgate/guard.py b/src/riskgate/guard.py
+index 06f466c..9e60d8b 100644
+--- a/src/riskgate/guard.py
++++ b/src/riskgate/guard.py
+@@ -21,6 +21,7 @@ MARKET_OPEN, MARKET_CLOSE = time(9, 30), time(16, 0)
+ SATURDAY = 5
+ MCP_PARTS = 3  # mcp__<server>__<tool>
+ CONTRACT_MULTIPLIER = 100
++MIN_EQUITY_ORDER_USD = Decimal(1)  # Robinhood's smallest dollar-based order
+ READ_PREFIXES = ("get_", "list_", "search_", "review_", "lookup_", "fetch_", "find_")
+ FORBIDDEN = re.compile(r"exercise|transfer|withdraw|deposit|bank|ach_|wire|journal", re.IGNORECASE)
+ ORDERISH = re.compile(r"place|order|trade|buy|sell|submit|replace|modify", re.IGNORECASE)
+@@ -100,16 +101,67 @@ def _robinhood_write(tool: str, inp: dict[str, Any], ctx: Context) -> Decision:
+     if tool.startswith("place_") and ctx.duplicate:
+         return _block("GR-13: an identical order was sent in the last few minutes (possible duplicate)")
+     if tool == "place_equity_order":
+-        return _equity_order(inp)
++        return _equity_order(inp, ctx)
+     if tool == "place_option_order":
+         return _option_order(inp, ctx)
+     return _block(f"Deny by default: unknown Robinhood tool '{tool}'")
+ 
+ 
+-def _equity_order(inp: dict[str, Any]) -> Decision:
+-    if str(_first(inp, "side", "action") or "").lower() == "sell":
+-        return Decision(True, "equity_sell")  # e.g. selling shares after an unexpected assignment
+-    return _block("GR-06: buying stock is not part of this platform")
++def _equity_order(inp: dict[str, Any], ctx: Context) -> Decision:
++    side = str(_first(inp, "side", "action") or "").lower()
++    if side == "sell":
++        return Decision(True, "equity_sell")  # selling only reduces risk (also after an assignment)
++    if side != "buy":
++        return _block(f"GR-13: cannot read equity order side '{side}'; only buy or sell")
++    if not ctx.limits.allow_equity_buys:
++        return _block("GR-06: buying stock or ETFs is disabled in limits")
++    reasons = _equity_terms(inp, ctx.limits) + _session_checks(ctx)
++    return Decision(not reasons, "open" if not reasons else "blocked", reasons)
++
++
++def _equity_value(inp: dict[str, Any]) -> Decimal | None:
++    """Largest value the order can commit: the dollar amount, or shares x limit price. None if unknown."""
++    readings: list[Decimal] = []
++    raw_dollars = _first(inp, "dollar_amount", "amount", "notional", "dollars")
++    if raw_dollars is not None:
++        dollars = _dec(raw_dollars)
++        if dollars is None or not dollars.is_finite():
++            return None
++        readings.append(dollars)
++    qty_raw = _first(inp, "quantity", "qty", "shares")
++    if qty_raw is not None:
++        qty, price = _dec(qty_raw), _dec(_first(inp, "limit_price", "price"))
++        if qty is None or price is None or not (qty.is_finite() and price.is_finite()) or price <= 0:
++            return None  # a share count without a limit price has no known value
++        readings.append(qty * price)
++    return max(readings) if readings else None
++
++
++def _equity_terms(inp: dict[str, Any], limits: Limits) -> list[str]:
++    """Checks for an ETF/stock buy (CR-2026-12-03-etf-buys)."""
++    reasons: list[str] = []
++    account = _first(inp, "account_number", "account_id", "account")
++    if limits.allowed_account_ids and str(account) not in limits.allowed_account_ids:
++        reasons.append(f"GR-01: account '{account}' is not the approved agentic account")
++    symbol = str(_first(inp, "symbol", "ticker", "instrument_symbol") or "").upper()
++    if not symbol:
++        reasons.append("GR-13: cannot read the symbol")
++    elif symbol not in limits.equity_watchlist:  # an empty list allows nothing
++        reasons.append(f"FR-01: {symbol} is not on the equity watchlist")
++    order_type = str(_first(inp, "type", "order_type") or "market").lower()
++    if order_type not in ("market", "limit"):
++        reasons.append(f"GR-12: '{order_type}' orders are not allowed; market or limit only")
++    tif = str(_first(inp, "time_in_force", "tif") or "").lower()
++    if tif and tif not in ("gfd", "day"):
++        reasons.append("GR-12: time in force must be DAY")
++    if inp.get("extended_hours") not in (None, False, "false", "False"):
++        reasons.append("GR-15: extended-hours orders are not allowed")
++    value = _equity_value(inp)
++    if value is None or value < MIN_EQUITY_ORDER_USD:
++        reasons.append(f"GR-13: order value must be readable and at least ${MIN_EQUITY_ORDER_USD}")
++    elif value > limits.max_equity_order_usd:
++        reasons.append(f"GR-10: order value ${value} exceeds ${limits.max_equity_order_usd}")
++    return reasons
+ 
+ 
+ def _flatten_legs(inp: dict[str, Any]) -> dict[str, Any] | None:
+diff --git a/src/riskgate/limits.py b/src/riskgate/limits.py
+index 6b32d49..260a0f6 100644
+--- a/src/riskgate/limits.py
++++ b/src/riskgate/limits.py
+@@ -14,6 +14,7 @@ CEILINGS: dict[str, Decimal] = {
+     "max_premium_per_order_usd": Decimal(2_000),
+     "max_csp_collateral_usd": Decimal(25_000),
+     "max_opening_orders_per_day": Decimal(20),
++    "max_equity_order_usd": Decimal(1_000),
+ }
+ 
+ 
+@@ -29,6 +30,10 @@ class Limits:
+     max_opening_orders_per_day: Decimal = Decimal(3)
+     min_dte_to_open: int = 7
+     max_dte_to_open: int = 60
++    # ETF/stock buys (CR-2026-12-03-etf-buys). Off unless the owner-merged limits.toml enables them.
++    allow_equity_buys: bool = False
++    equity_watchlist: tuple[str, ...] = ()
++    max_equity_order_usd: Decimal = Decimal(0)
+ 
+ 
+ def load_limits(path: Path) -> Limits:
+@@ -42,8 +47,8 @@ def load_limits(path: Path) -> Limits:
+     for key, value in raw.items():
+         if key not in known:
+             continue
+-        if key in ("allowed_account_ids", "watchlist"):
+-            values[key] = tuple(str(v).upper() if key == "watchlist" else str(v) for v in value)
++        if key in ("allowed_account_ids", "watchlist", "equity_watchlist"):
++            values[key] = tuple(str(v) if key == "allowed_account_ids" else str(v).upper() for v in value)
+         elif key in CEILINGS:
+             values[key] = min(Decimal(str(value)), CEILINGS[key])
+         else:
+diff --git a/tests/unit/test_riskgate_equity.py b/tests/unit/test_riskgate_equity.py
+new file mode 100644
+index 0000000..721f866
+--- /dev/null
++++ b/tests/unit/test_riskgate_equity.py
+@@ -0,0 +1,128 @@
++"""Guard rules for ETF buys (CR-2026-12-03-etf-buys). Requirement IDs map to REQUIREMENTS.md."""
++
++from __future__ import annotations
++
++from dataclasses import replace
++from datetime import UTC, datetime
++from decimal import Decimal
++from pathlib import Path
++from typing import Any
++
++import pytest
++from hypothesis import given
++from hypothesis import strategies as st
++
++from riskgate.guard import Context, Decision, decide
++from riskgate.limits import CEILINGS, Limits, load_limits
++
++TOOL = "mcp__robinhood-trading__place_equity_order"
++WED_10AM_ET = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
++LIMITS = Limits(
++    allowed_account_ids=("AGENT1",),
++    allow_equity_buys=True,
++    equity_watchlist=("SPY",),
++    max_equity_order_usd=Decimal(60),
++    max_opening_orders_per_day=Decimal(3),
++)
++
++
++def buy(**over: Any) -> dict[str, Any]:
++    base: dict[str, Any] = {
++        "account_number": "AGENT1",
++        "symbol": "SPY",
++        "side": "buy",
++        "type": "market",
++        "dollar_amount": "49.50",
++        "time_in_force": "gfd",
++    }
++    base.update(over)
++    return {k: v for k, v in base.items() if v is not None}
++
++
++def run(inp: dict[str, Any], **kw: Any) -> Decision:
++    args: dict[str, Any] = {"limits": LIMITS, "now": WED_10AM_ET, "guard_verified": True, "desk_mode": True}
++    args.update(kw)
++    return decide(TOOL, inp, Context(**args))
++
++
++def has(d: Decision, code: str) -> bool:
++    return not d.allow and any(code in r for r in d.reasons)
++
++
++def test_dollar_buy_within_limits_allowed() -> None:
++    d = run(buy())
++    assert d.allow and d.kind == "open", d.reasons  # counts toward the daily opening cap (GR-14)
++
++
++def test_buys_disabled_by_default() -> None:  # GR-06: off unless limits.toml enables it
++    assert has(run(buy(), limits=Limits()), "GR-06")
++    assert has(run(buy(), limits=replace(LIMITS, allow_equity_buys=False)), "GR-06")
++
++
++def test_symbol_must_be_on_equity_watchlist() -> None:  # FR-01
++    assert has(run(buy(symbol="TSLA")), "FR-01")
++    assert has(run(buy(), limits=replace(LIMITS, equity_watchlist=())), "FR-01")  # empty allows nothing
++    assert has(run(buy(symbol=None)), "GR-13")
++
++
++def test_account_must_be_agentic() -> None:  # GR-01
++    assert has(run(buy(account_number="OTHER")), "GR-01")
++
++
++@pytest.mark.parametrize(
++    ("over", "code"),
++    [
++        ({"dollar_amount": "60.01"}, "GR-10"),
++        ({"dollar_amount": "0.99"}, "GR-13"),
++        ({"dollar_amount": "-5"}, "GR-13"),
++        ({"dollar_amount": "abc"}, "GR-13"),
++        ({"dollar_amount": None}, "GR-13"),  # market order by share count: value unknown
++        ({"dollar_amount": None, "quantity": "0.5", "type": "limit", "limit_price": "130"}, "GR-10"),
++        ({"type": "stop"}, "GR-12"),
++        ({"type": "trailing_stop"}, "GR-12"),
++        ({"time_in_force": "gtc"}, "GR-12"),
++        ({"extended_hours": True}, "GR-15"),
++        ({"side": "short"}, "GR-13"),
++        ({"side": None}, "GR-13"),
++    ],
++)
++def test_buy_field_rules(over: dict[str, Any], code: str) -> None:
++    assert has(run(buy(**over)), code)
++
++
++def test_limit_buy_by_shares_valued_at_limit() -> None:
++    d = run(buy(dollar_amount=None, type="limit", quantity="0.08", limit_price="600"))
++    assert d.allow, d.reasons  # 0.08 x 600 = 48
++    both = run(buy(dollar_amount="10", type="limit", quantity="0.2", limit_price="600"))
++    assert has(both, "GR-10")  # the larger of the two readings counts
++
++
++def test_session_checks_apply_to_buys() -> None:  # GR-14, GR-15, GR-16, SR-03
++    assert has(run(buy(), halted=True), "GR-16")
++    assert has(run(buy(), opens_today=3), "GR-14")
++    assert has(run(buy(), now=datetime(2026, 12, 2, 22, 0, tzinfo=UTC)), "GR-15")
++    assert has(run(buy(), guard_verified=False), "SR-03")
++    assert has(run(buy(), state_known=False), "GR-14")
++    assert has(run(buy(), duplicate=True), "GR-13")
++    assert not run(buy(), desk_mode=False).allow  # ADR-014
++
++
++def test_sells_still_allowed_when_halted() -> None:  # GR-16: closing always works
++    d = run({"symbol": "SPY", "side": "sell", "quantity": "0.08"}, halted=True)
++    assert d.allow and d.kind == "equity_sell"
++
++
++@given(st.decimals(min_value=Decimal("0.01"), max_value=Decimal(5000), places=2))
++def test_dollar_cap_property(amount: Decimal) -> None:  # GR-10: nothing above the cap passes
++    d = run(buy(dollar_amount=str(amount)))
++    assert d.allow == (Decimal(1) <= amount <= LIMITS.max_equity_order_usd)
++
++
++def test_load_equity_limits_clamped(tmp_path: Path) -> None:  # GR-11
++    f = tmp_path / "l.toml"
++    f.write_text(
++        '[equity]\nallow_equity_buys = true\nequity_watchlist = ["spy"]\nmax_equity_order_usd = 99999\n'
++    )
++    lim = load_limits(f)
++    assert lim.allow_equity_buys and lim.equity_watchlist == ("SPY",)
++    assert lim.max_equity_order_usd == CEILINGS["max_equity_order_usd"]
+diff --git a/trading-desk/limits.toml b/trading-desk/limits.toml
+index 5888327..b97ce61 100644
+--- a/trading-desk/limits.toml
++++ b/trading-desk/limits.toml
+@@ -23,3 +23,9 @@ max_opening_orders_per_day = 3
+ [expiry]
+ min_dte_to_open = 7
+ max_dte_to_open = 60
++
++[equity]
++# ETF buys by dollar amount (CR-2026-12-03-etf-buys). Sells are always allowed.
++allow_equity_buys = true
++equity_watchlist = ["SPY"]
++max_equity_order_usd = 60         # one buy; the desk plan sizes ~33% of equity (USD 50 at USD 150)

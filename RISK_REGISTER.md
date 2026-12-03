@@ -75,6 +75,8 @@ Scores are *residual* after the listed mitigations are implemented, with inheren
 | R-62 | **Good-faith or free-riding violation** in the cash account from buying with unsettled proceeds (90-day restriction) | 2 | 4 | 8 | Backtests and planner fund buys only from settled cash (GR-05); the one-day re-entry delay is part of every simulation | Architect | Open |
 | R-63 | **Expectation gap**: validated edges at T0 are small (best near-misses about +2–4% a year at full size), so reaching higher tiers by compounding alone is slow | 4 | 2 | 8 | Owner sees medians and percentiles, not best cases; "no strategy" is acceptable; reinvestment per CG-10 | Owner | Open |
 | R-64 | **Multiple-testing drift**: repeated study versions on the same history eventually "find" something | 3 | 4 | 12 | Cumulative trial count across versions in DSR (G4); lockbox opened once per version; pre-registration pushed before runs | Architect | Open |
+| R-66 | **Unvalidated rule traded live** (M1 failed G4, ADR-017): the backtest edge may be luck | 3 | 2 | 6 | Ruin-constrained size (k = 0.33), one position, G16 halt at USD 120, owner-merged CR, monthly review against expectation bands | Owner | Open |
+| R-67 | **Data transcribed by the desk agent** (bars and quotes copied from tool results) could be wrong | 3 | 3 | 9 | `etf.check_bars` (order, gaps, OHLC, 15% moves, staleness), quote within 5% of the last close and spread ≤ 50 bps, guard caps value; fails closed | Architect | Open |
 | R-65 | **Third-party trading skills** route orders through AI-held broker tools (3 of 4 repos reviewed) | 2 | 5 | 10 | ADR-016: none vendored; ideas adapted only; SR-05 review | Architect | Mitigated |
 
 ## 6. Top risks requiring owner attention now
