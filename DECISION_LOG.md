@@ -105,6 +105,11 @@ Open verification before committing: Tradier personal-token expiry, index-option
 **Decision.** VALIDATION_PLAN §8: 10-day shadow mode (no orders), then a one-contract live shakedown with ≤ USD 100 per-position max loss, then a 25/50/100% sizing ramp, each with owner sign-off.
 **Rationale.** The owner does not require extended paper trading; these short steps validate what backtests and sandboxes cannot (real fills, fees, broker rejects, settlement timing, notifications) at minimal cost.
 
+## ADR-013 — Trading desk: Claude trades through Robinhood MCP, guarded by a hook
+**Decision.** Following how Robinhood's agentic users run it (owner-supplied setup, 2026-12-03): Claude Code is the agent, connected to `agent.robinhood.com/mcp/trading`, with rules in `trading-desk/CLAUDE.md`. A Claude Code PreToolUse hook (`src/riskgate/hook.py`) runs the deterministic guard (`src/riskgate/guard.py`) on every MCP call and blocks anything outside `trading-desk/limits.toml` (clamped by hard ceilings in code). Opening orders are refused unless the guard code, limits and settings match `origin/main`, so only owner-merged safeguards can trade. Exercise and money movement are always blocked; closing orders always pass the kill switch.
+**Rationale.** The owner chose Robinhood's agentic product. CLAUDE.md text alone is not reliably followed; a hook is enforced by the harness, not by the model. Robinhood's own controls (separate cash account, approvals, notifications, one-tap disconnect) are the outer layer.
+**Limits.** A session with shell access could in principle bypass local checks; the `origin/main` check, harness hook snapshotting and Robinhood-side controls are the backstops. Hooks only run in Claude Code (CLI, desktop Code, cloud), not in the plain Claude chat app, so the desk must run from Claude Code. Daily-count and duplicate state live in `trading-desk/logs/guard.jsonl` on the machine running the desk: run the desk from one place. Robinhood's tool input schema is unpinned until first login; until then the guard blocks any order it cannot read.
+
 ---
 
 ## Review findings log

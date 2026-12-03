@@ -1,0 +1,25 @@
+# Trading desk limits — set by the owner. The guard (src/riskgate) enforces these on every Robinhood call.
+# Values above the hard ceilings in src/riskgate/limits.py are clamped down.
+# Opening orders only work while this file and src/riskgate match origin/main (owner-merged).
+
+[account]
+# Robinhood only lets agents trade the dedicated Agentic account. Leave empty to avoid storing account numbers.
+allowed_account_ids = []
+
+[universe]
+# Opening orders are only allowed on these symbols. An empty list allows nothing.
+watchlist = ["SPY", "QQQ", "IWM"]
+
+[strategies]
+allow_buy_to_open = true          # long calls / long puts
+allow_cash_secured_puts = true    # sell puts fully covered by cash
+
+[size]
+max_contracts_per_order = 1
+max_premium_per_order_usd = 200   # buy to open: price x 100 x contracts
+max_csp_collateral_usd = 2500     # sell put: strike x 100 x contracts
+max_opening_orders_per_day = 3
+
+[expiry]
+min_dte_to_open = 7
+max_dte_to_open = 60

@@ -32,3 +32,8 @@ data/cache/
 .DS_Store
 .idea/
 .vscode/
+
+# Trading desk run logs (local state; may contain order details)
+trading-desk/logs/*
+!trading-desk/logs/.gitkeep
+trading-desk/KILL

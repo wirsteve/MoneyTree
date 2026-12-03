@@ -36,7 +36,9 @@ Phases 7 and 8 run in parallel once Phase 6's interfaces exist. Real money is fi
 5. Request Codex architecture review.
 
 ## Owner actions available now (optional, each a few minutes)
-- **OA-1** Edit `.claude/settings.json`: change `./` path prefixes to `/` (the AI is denied edits to this file by design).
+- **OA-1** Replace `.claude/settings.json` with `trading-desk/settings.proposed.json` (adds the guard hook, fixes `./` → `/`, lifts the blanket order deny; the AI is denied edits to this file by design).
+- **OA-5** Connect Robinhood in Claude Code: `claude mcp add robinhood-trading --transport http https://agent.robinhood.com/mcp/trading`, then `/mcp` to log in. Set watchlist and sizes in `trading-desk/limits.toml`.
+- **OA-6** Merge the trading-desk branch to `main` (opening orders stay disabled until the guard is on `main`).
 - **OA-2** Disable unrelated Claude plugins/connectors for MoneyTree sessions (R-34).
 - **OA-3** Enable GitHub branch protection on `main` requiring your review, so AI-authored changes cannot merge without you.
 - **OA-4** Book a tax-advisor conversation before Phase 12 (R-42/R-43).
