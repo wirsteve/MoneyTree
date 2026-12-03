@@ -1,0 +1,31 @@
+{
+  "captured": "2026-12-03",
+  "server_name": "Robinhood_MCP",
+  "note": "Tool names visible in a development session. Tools matching the dev deny rules (*order*, place_*, cancel_*, exercise_*, transfer*, withdraw*, deposit*) are hidden here; their schemas are captured in the desk environment (V10).",
+  "read_tools": ["get_accounts", "get_alert_log", "get_alerts", "get_bank_accounts", "get_banking_transactions",
+    "get_credit_card_account", "get_credit_transactions", "get_crypto_account_onboarding_info", "get_crypto_positions",
+    "get_crypto_quotes", "get_currency_pairs", "get_earnings_calendar", "get_earnings_results",
+    "get_equity_analyst_ratings", "get_equity_fundamentals", "get_equity_historicals", "get_equity_positions",
+    "get_equity_price_book", "get_equity_quotes", "get_equity_tax_lots", "get_equity_technical_indicators",
+    "get_equity_tradability", "get_financials", "get_index_historicals", "get_index_quotes", "get_indexes",
+    "get_legend_chart_values", "get_legend_charts", "get_legend_indicator_catalog", "get_legend_indicators",
+    "get_legend_layouts", "get_limited_margin_upgrade_info", "get_option_chains", "get_option_historicals",
+    "get_option_instruments", "get_option_level_upgrade_info", "get_option_positions", "get_option_quotes",
+    "get_option_watchlist", "get_pnl_trade_history", "get_politician_trades", "get_popular_watchlists",
+    "get_portfolio", "get_realized_pnl", "get_scanner_datapoints", "get_scanner_filter_specs", "get_scans",
+    "get_sec_filing", "get_sec_filing_facts", "get_sec_filing_facts_catalog", "get_sec_filing_index",
+    "get_trade_approval_setting", "get_trade_approvals", "get_watchlist_items", "get_watchlists",
+    "preview_scan", "run_scan", "search"],
+  "write_tools_non_order": ["add_legend_indicator", "add_option_to_watchlist", "add_to_watchlist", "create_alert",
+    "create_scan", "create_watchlist", "decline_trade_approval", "delete_alert", "follow_watchlist",
+    "mark_alerts_read", "remove_from_watchlist", "remove_legend_indicator", "remove_option_from_watchlist",
+    "set_legend_chart_settings", "unfollow_watchlist", "update_alert", "update_legend_indicator",
+    "update_scan_config", "update_scan_filters", "update_watchlist"],
+  "observations": {
+    "orders_reference_contracts_by": "leg.option_id (instrument UUID from get_option_instruments), per get_option_instruments guide",
+    "option_quotes_include": "bid, ask, mark, implied_volatility, delta, gamma, theta, vega, rho, volume, open_interest",
+    "chain_min_ticks": "0.01 below 3.00, 0.05 above (matches strategies.csp tick rule)",
+    "forced_close": "sellout_datetime per contract (e.g. 20:30 UTC on expiration day); GR-07 closes a weekday earlier",
+    "accounts": "two visible; exactly one agentic (cash, option_level_2); primary account read-only to the agent"
+  }
+}
