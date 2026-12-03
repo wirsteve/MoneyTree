@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft v0.1 — 2026-12-03 |
+| Status | Draft v0.2 — 2026-12-03 (compounding-first, ADR-015) |
 | Decisions | `DECISION_LOG.md` (ADR-001 … ADR-012) |
 | Requirements | `REQUIREMENTS.md` |
 
@@ -175,10 +175,24 @@ Automatic transitions: integrity failures (GR-17) → HALT; daily loss limit →
 
 A strategy version = declarative spec (YAML validated by pydantic) + deterministic code module + validation evidence. The spec declares: universe filters, decision times, regime filters, structure template (e.g. "short put, 0.20–0.30 delta, 30–45 DTE"), entry rules, sizing (max loss as % of equity), exits, and the expectation bands produced by validation. The approved registry (`strategies/registry/approved/`) stores `{spec hash, code commit, evidence id, owner approval record}`. Production loads only registry entries; backtests load the same spec and code.
 
-Candidate strategy families for Phase 7 research (all must pass §6 gates; none is assumed to work):
-- Cash mode: cash-secured puts on liquid, moderately priced ETFs when implied volatility is rich relative to realised volatility; long calls/puts only with a validated directional or volatility edge.
+Candidate strategy families depend on the capital tier (`docs/STRATEGY_SELECTION.md` §4). All must pass §6 gates and none is assumed to work:
+- **Tier T0 (now, USD 150):** fractional-share ETF rules (monthly trend/allocation, short-horizon reversal, calendar effects), executed as dollar-based orders funded from settled cash. Needs an owner-approved extension of the desk guard to ETF orders (GR-06 covers options only today).
+- Cash mode, higher tiers: cash-secured puts on liquid, moderately priced ETFs when implied volatility is rich relative to realised volatility; long calls/puts only with a validated directional or volatility edge.
 - Defined-risk mode: put credit spreads / iron condors on XSP (European, cash-settled), with regime filters.
 - "No trade" is the default outcome when no candidate passes.
+
+## 8a. Compounding research components (ADR-015, REQUIREMENTS §11)
+
+| Component | Plane | Role |
+|---|---|---|
+| `moneytree.validation.growth` | Validation (stdlib only) | Account vs position return, break-even win rate, expectancy, Kelly (binary, empirical), log growth, growth-security frontier, resampled P(halt)/P(ruin), ruin-constrained sizing, Wilson intervals |
+| `moneytree.backtest.swing` | Backtest | Daily-bar short-horizon engine: next-open fills, slippage on both sides, buys only from settled cash (T+1), USD 1 minimum, fractional shares; near-close fills as a sensitivity only |
+| `moneytree.backtest.allocation` | Backtest | Monthly allocation engine with the same settlement model |
+| `moneytree.strategies.swing`, `moneytree.strategies.allocation` | Production plane (deterministic) | Pre-registered rules; completed bars only |
+| `moneytree.validation.study_v2` | Validation | Gates G1–G18, derived sizing, compounding-first selection, single lockbox access, manifest |
+| `moneytree.research.e1_targets`, future discovery scans (CG-09) | Research | Descriptive studies and opportunity discovery over a liquidity-filtered universe; they propose pre-registrations and never trade |
+
+Data flow: Yahoo daily OHLC/adjusted prices (research only, hashed) and live Robinhood quotes for slippage calibration → backtests → `evidence/` → owner. Once a strategy is approved, the desk planner (ADR-014) gets a deterministic ETF module that reuses the same rule code, so validated behaviour equals live behaviour (design goal 4). Its sizing (fraction × equity, floored to cents, capped by settled cash minus a buffer and by limits) is checked again by the guard.
 
 ## 9. Research and continuous improvement plane
 

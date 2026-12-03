@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft v0.1 |
+| Status | Draft v0.2 — G16–G18 added (ADR-015) |
 | Date | 2026-12-03 |
 | Scope | Software qualification (IQ/OQ/PQ), strategy validation, broker integration validation, controlled release, production monitoring |
 
@@ -85,9 +85,17 @@ Before backtesting, the hypothesis, economic rationale, universe, parameters and
 | G13 | Liquidity/capacity | All simulated fills satisfy GR-10 liquidity minimums at proposed size |
 | G14 | Guardrail compliance | Zero backtest trades that the production risk gate would have rejected (same `riskgate` code runs in the backtest) |
 | G15 | Reproducibility | Independent re-run from manifest reproduces results |
+| **G16** | Ruin probability (CG-05, CG-07) | Block-bootstrap P(equity ever ≤ 80% of start within 3 years) ≤ 5% at the proposed size |
+| **G17** | Compounded growth (CG-01) | Median 3-year compounded account value at the proposed size > starting capital (beats cash) |
+| **G18** | Executable at current capital (CG-08) | Strategy can be traded at today's equity with the broker's minimum order, fractional-share rules and settled-cash funding, without a deposit |
+
+**Sizing and selection (ADR-015).** Position size is derived, not tuned: the largest exposure that passes G8
+and G16. Among eligible strategies, selection maximises median compounded account value at that size
+(`docs/STRATEGY_SELECTION.md`). Win rates are always reported with Wilson intervals next to the break-even
+win rate (CG-04).
 
 ### 6.4 Output
-`evidence/strategies/<strategy>/<version>/validation_report.md` + `results.json`, with expectation bands for live monitoring (§9): expected return distribution, expected drawdown distribution, expected trade frequency, expected slippage.
+`evidence/strategies/<strategy>/<version>/validation_report.md` + `results.json`, with expectation bands for live monitoring (§9): expected return distribution, expected drawdown distribution, expected trade frequency, expected slippage. Reports state position-level and account-level returns separately and include P(halt), P(equity ≤ 50%) and the 5th/50th/95th percentile account value over three years (CG-02, CG-07). First example: `evidence/strategies/small-account-v2/20261203T153732Z/report.md`.
 
 ## 7. Broker integration validation
 

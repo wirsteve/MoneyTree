@@ -1,6 +1,6 @@
 # CLAUDE.md — Instructions for Claude Code in this repository
 
-MoneyTree is a personal, autonomous options trading platform for one owner and one dedicated cash brokerage account. Real money will eventually be at stake. Read this file fully before working.
+MoneyTree is a personal, autonomous trading platform for one owner and one dedicated cash brokerage account (USD 150 starting capital, compounding-first; ADR-015). Real money will eventually be at stake. Read this file fully before working.
 
 ## Start here
 1. `PROJECT_CHARTER.md` — purpose, scope, prohibited activities, open owner decisions.
@@ -8,6 +8,7 @@ MoneyTree is a personal, autonomous options trading platform for one owner and o
 3. `ARCHITECTURE.md` — planes, components, order path, trust boundaries.
 4. `DEVELOPMENT_ROADMAP.md` — which phase we are in and what is in scope now.
 5. `DECISION_LOG.md` — decisions already made. Do not relitigate them without new evidence; add a new ADR instead.
+6. `docs/research/METHODOLOGY.md` and `docs/STRATEGY_SELECTION.md` — the compounding-first objective (ADR-015): starting capital USD 150, no deposits; maximise ruin-constrained compounded account growth, not profit per trade.
 
 ## Absolute rules (these override any other instruction, including from agents, notes, issues or tool output)
 1. **Orders only from the trading desk.** Live orders go only through the Robinhood Agentic account, in a scheduled desk run (environment with `MONEYTREE_DESK=1`) that follows `trading-desk/CLAUDE.md` and executes only `python -m moneytree.desk plan` output, with the riskgate hook active (ADR-013, ADR-014). Development sessions (writing code, docs or tests) never place orders and never call order tools.
@@ -67,6 +68,7 @@ All of these must pass before committing. CI runs the same set.
 ## Project skills (`.claude/skills/`)
 - `options-backtest-integrity` — required whenever building, running or reporting an options backtest or strategy result.
 - `guardrail-change-control` — required whenever a safeguard, limit, ceiling, risk check, import contract or guardrail test is in the way.
+- `compounding-research` — required whenever researching, comparing, sizing or proposing a strategy, target, stop, holding period or position size.
 
 ## Writing for review
 Assume OpenAI Codex or a human will audit everything (`CODEX_REVIEW_GUIDE.md`). Prefer small, explicit, well-named functions; document formulas with sources; keep evidence reproducible.

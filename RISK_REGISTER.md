@@ -15,7 +15,7 @@ Scores are *residual* after the listed mitigations are implemented, with inheren
 | R-01 | **No real edge**: strategies look profitable in backtests because of overfitting, look-ahead or optimistic fills, and lose money live | 3 | 4 | 12 [20] | Validation gates G1–G15 (deflated Sharpe, PBO, lockbox, cost stress); `options-backtest-integrity` skill; backtest reuses production code; controlled release R1–R3; live degradation monitoring | Architect | Open |
 | R-02 | **Tail/gap loss**: overnight gap or volatility spike causes losses beyond expectations | 3 | 4 | 12 [20] | Defined-risk structures only (GR-06); per-position and aggregate max-loss limits (GR-10/11); stress gates G9/G10; drawdown hard halt | Architect | Open |
 | R-03 | **Unintended exercise/assignment** creates stock positions or obligations | 2 | 4 | 8 [16] | Expiration cut-off, ex-dividend and ITM-short rules (GR-07); obligation check (GR-08); assignment handled as a defined state; European index options for multi-leg (ADR-003) | Architect | Open |
-| R-04 | **Capital too small** for the chosen structures (e.g. cash-secured puts on high-priced underlyings need ≈ USD 5k–60k per contract), forcing concentration | 4 | 3 | 12 | Size by max loss; universe filter by collateral; account-mode decision (ADR-003); starting-capital decision (OI-1) | Owner | **Needs owner input** |
+| R-04 | **Capital too small** for option structures: starting capital is USD 150 (ADR-015), so CSPs and most long options are infeasible | 5 | 2 | 10 | Capital tiers (CG-08); fractional-share ETF strategies at T0; no deposits assumed | Architect | Accepted (owner decision) |
 | R-05 | **Strategy space constrained by cash account**: no spreads allowed in pure cash accounts at any broker researched; long-only options have weak expected value | 4 | 3 | 12 | ADR-003 Option B evaluation; research both strategy sets; "no trade" acceptable | Owner | **Needs owner decision** |
 | R-06 | **Slippage/liquidity worse than modelled** | 3 | 3 | 9 | Liquidity minimums (GR-10); patient limit pricing (FR-10); cost-stress gate G3; slippage-based suspension (VALIDATION_PLAN §9) | Architect | Open |
 | R-07 | **Strategy decay / regime change** | 3 | 3 | 9 | Regime declarations and filters (FR-03); sequential degradation tests; automatic suspension (FR-14) | Architect | Open |
@@ -66,8 +66,19 @@ Scores are *residual* after the listed mitigations are implemented, with inheren
 | R-51 | **Owner unavailable** when an exception needs a decision | 3 | 2 | 6 | Safe defaults: halts keep managing exits; positions defined-risk; nothing requires owner action to stay safe | Architect | Open |
 | R-52 | **Research claims accepted without verification** (e.g. a research agent's incorrect Tradier cash-spread claim, caught on 2026-12-03) | 3 | 3 | 9 | Verify pivotal facts against primary sources; record evidence in `docs/research/`; independent Codex review | Architect | Open |
 
+## 5a. Compounding-first risks (ADR-015)
+
+| ID | Risk | L | I | Score | Mitigations | Owner | Status |
+|---|---|---|---|---|---|---|---|
+| R-60 | **Negative-skew strategies**: high win rate, small targets and rare large losses look consistent until a tail event | 3 | 4 | 12 [16] | CG-04 (Wilson interval vs break-even); worst-trade and stress reporting; G16 resampling of the strategy's own returns; E1 evidence | Architect | Open |
+| R-61 | **Overtrading / cost drag**: frequency multiplies spread and slippage, which are large relative to a USD 150 account | 3 | 3 | 9 | CG-03/CG-06; G3 at 2× slippage; live spread logging in R1 | Architect | Open |
+| R-62 | **Good-faith or free-riding violation** in the cash account from buying with unsettled proceeds (90-day restriction) | 2 | 4 | 8 | Backtests and planner fund buys only from settled cash (GR-05); the one-day re-entry delay is part of every simulation | Architect | Open |
+| R-63 | **Expectation gap**: validated edges at T0 are small (best near-misses about +2–4% a year at full size), so reaching higher tiers by compounding alone is slow | 4 | 2 | 8 | Owner sees medians and percentiles, not best cases; "no strategy" is acceptable; reinvestment per CG-10 | Owner | Open |
+| R-64 | **Multiple-testing drift**: repeated study versions on the same history eventually "find" something | 3 | 4 | 12 | Cumulative trial count across versions in DSR (G4); lockbox opened once per version; pre-registration pushed before runs | Architect | Open |
+| R-65 | **Third-party trading skills** route orders through AI-held broker tools (3 of 4 repos reviewed) | 2 | 5 | 10 | ADR-016: none vendored; ideas adapted only; SR-05 review | Architect | Mitigated |
+
 ## 6. Top risks requiring owner attention now
-1. **R-05 / R-04 — account mode and capital** (ADR-003, OI-1): determines which strategies are even possible.
+1. **R-63 — expectations at USD 150**: study v2 found no qualifying strategy; the near-misses would add only a few dollars a year (ADR-015).
 2. **R-50 — cost vs capital** (OI-3, OI-4).
 3. **R-34 — reduce the development surface** by disabling unrelated Claude plugins/connectors for this project.
 4. **R-42 / R-43 — tax advisor** before live trading.

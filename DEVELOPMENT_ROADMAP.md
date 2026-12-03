@@ -46,6 +46,19 @@ Built and tested: guard with desk-mode and cross-run state; Black-Scholes/IV; de
 5. Owner go-live steps (merge, settings, desk environment, schedule). Live trading only after
    validation and the owner's explicit authorisation.
 
+## Compounding-first research track (ADR-015, started 2026-12-03)
+Done: compounding/ruin engine, short-horizon settled-cash backtester, study v2 (pre-registered; **no
+strategy qualifies**; near-misses C2 and M1 fail only G4; lockbox sealed), exploratory study E1, spread
+calibration, `compounding-research` skill. Next, in order:
+1. Pre-register study v3: idle cash earns the T-bill rate (with the T+1 switching cost); RSI(2) on a
+   pre-declared, liquidity-filtered universe with history from 1993; C2 core + M1 overlay as one
+   portfolio; G8 horizon aligned with G16. The trial count carries over (N = 11 + new).
+2. Discovery scanner (CG-09): conditional-expectancy screen of pre-declared signal families over the
+   liquid ETF universe, as research output feeding pre-registrations.
+3. If a version selects a strategy and its lockbox passes: draft the change request extending the desk
+   guard to fractional ETF dollar orders (sizing, settled cash, symbol allowlist, exits never blocked),
+   then R1 shadow. Live trading only after the owner's authorisation.
+
 ## Owner actions available now (optional, each a few minutes)
 - **OA-5 (updated)** Connect Robinhood from a browser, no install needed: `docs/owner/connect-robinhood.md`.
 - **OA-7** Tell Claude which Claude plan you use (Pro/Max consumer or Team/Enterprise). Under ADR-011 the consumer terms prohibit relying on Claude to buy or sell securities. Robinhood lists Claude as a supported client, but this is your call.
