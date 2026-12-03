@@ -18,12 +18,13 @@ Keywords **MUST**, **MUST NOT**, **SHOULD**, **MAY** follow RFC 2119. Requiremen
 | CI | Continuous improvement and change control |
 | OX | Owner experience |
 | NFR | Non-functional |
+| CG | Compounding-first capital growth (ADR-015) |
 
 ---
 
 ## 1. Context
 
-One owner, one dedicated, manually funded **cash** brokerage account, US-listed options on liquid underlyings. Trading horizon: days to weeks (no high-frequency or latency-sensitive trading). The production decision path is deterministic code. AI is used for research, development, validation support and reporting.
+One owner, one dedicated, manually funded **cash** brokerage account. **Starting capital USD 150, no further deposits** (ADR-015). Instruments: fractional shares of liquid US ETFs at the current capital; US-listed options on liquid underlyings when a capital tier unlocks them (`docs/STRATEGY_SELECTION.md` §4). Trading horizon: days to weeks (no high-frequency or latency-sensitive trading). The production decision path is deterministic code. AI is used for research, development, validation support and reporting.
 
 ## 2. Definitions
 
@@ -106,7 +107,7 @@ All GR requirements **MUST** be enforced by the independent risk gate (`riskgate
 - **FR-04** Strategies are defined by a versioned, declarative spec (entry, sizing, exit, structure, universe, regime filters, parameters) plus deterministic code; the spec is the single source of truth for both backtest and production.
 - **FR-05** The backtester MUST model bid/ask fills (configurable fill model, default mid + 50% of half-spread adverse), commissions and regulatory fees, early assignment risk, expiration, dividends and the same guardrails as production.
 - **FR-06** Validation MUST be performed by a component and process independent of the strategy author, against the gates in `VALIDATION_PLAN.md` §6.
-- **FR-07** Strategies are compared on net-of-cost risk-adjusted metrics with confidence intervals, not on win rate or raw profit.
+- **FR-07** Strategies are compared on net-of-cost, ruin-constrained compounded growth (CG-01) with confidence intervals, not on win rate or raw profit. Risk-adjusted metrics (Sharpe, Sortino, Calmar) are reported alongside.
 
 ### Execution and position management
 - **FR-08** Only approved strategy versions may generate order intents in production.
@@ -148,3 +149,44 @@ All GR requirements **MUST** be enforced by the independent risk gate (`riskgate
 - **NFR-07 Cost.** Recurring infrastructure + data cost target ≤ USD 100/month at launch, reported in the daily summary; owner approves increases.
 - **NFR-08 Maintainability.** Typed Python (mypy strict), linted, documented; architecture contracts enforced in CI.
 - **NFR-09 Reviewability.** Repository is self-describing for independent review (`CODEX_REVIEW_GUIDE.md`).
+
+## 11. Compounding-first capital growth (CG) — ADR-015
+
+The platform's objective is sustainable compounded growth of the account, not profit per trade. These
+requirements apply to research, validation, selection, sizing and reporting.
+
+- **CG-01 Objective function.** Strategies and their sizes MUST be ranked by expected log growth of the
+  **account** (equivalently, median compounded wealth over a stated horizon), net of all costs, subject to
+  CG-05. No per-trade profit target (for example 2%) is mandated; targets, stops and holding periods are
+  research outputs.
+- **CG-02 Account vs position returns.** Every report MUST state position-level returns and account-level
+  returns separately: account return = fraction of equity in the position × position return.
+- **CG-03 Realistic costs and mechanics.** Every backtest and projection MUST model bid-ask spread and
+  slippage on entry and exit (default ≥ 5 bps per side for top ETFs, calibrated against live quotes),
+  regulatory fees where material, buys funded only from settled cash (T+1; GR-05), the broker's minimum
+  order (USD 1 for dollar-based orders), fractional-share availability, and fills no earlier than the
+  first price observable after the signal.
+- **CG-04 Win rate is not edge.** A win rate MUST be reported with its Wilson 95% interval and next to
+  the break-even win rate p* = (average loss + cost) / (average win + average loss). An edge claim requires
+  the interval's lower bound to exceed p*, plus the validation gates.
+- **CG-05 Ruin-constrained sizing.** The fraction of equity per position MUST be the largest value for
+  which the resampled probability of equity ever reaching the drawdown halt (default: 80% of starting
+  capital) within three years is ≤ 5% (gate G16), and the 95th-percentile drawdown ≤ 50% of the halt
+  distance (G8). Sizing MUST NOT exceed the hard ceilings (GR-11) and MUST NOT use leverage.
+- **CG-06 Frequency and holding period.** Trade frequency MUST be bounded by signal frequency and by
+  settlement (one position recycles at most every holding period + 1 day). Research MUST report trades
+  per year, average holding days, time invested and annual cost drag.
+- **CG-07 Probability of exhausting the account.** Projections MUST include P(halt), P(equity ≤ 50% of
+  start) and the 5th/50th/95th percentile outcomes over the horizon, not only expected returns.
+- **CG-08 Capital-aware strategy set.** Strategies MUST be executable at the current equity without new
+  deposits. Strategies needing more capital are recorded with the equity at which they become feasible
+  (capital tiers) and are re-evaluated automatically when equity crosses a tier. Moving up a tier still
+  needs validation and owner approval.
+- **CG-09 Opportunity discovery.** The research plane SHOULD scan a broad, liquidity-filtered universe
+  with pre-registered, deterministic signal families and report candidates with their measured
+  conditional expectancy. Discovery proposes candidates; only validated, owner-approved strategy versions
+  trade (CI-01, FR-08).
+- **CG-10 Reinvestment.** Realised gains are reinvested by sizing each new position as a fraction of
+  current equity (fixed-fractional compounding), after settlement. No withdrawals are made by the
+  platform (GR-02).
+

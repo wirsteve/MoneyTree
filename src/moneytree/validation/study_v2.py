@@ -4,7 +4,8 @@
 
 Order of work follows the pre-registration: every variant on development + validation, gates, derived
 sizing, compounding-first selection, then the lockbox exactly once for the selected variant (access is
-appended to evidence/lockbox-access.log). Writes results.json, report.md and manifest.json.
+appended to evidence/lockbox-access.log). Writes results.json and manifest.json; the human report.md
+is written from results.json and stored beside them.
 """
 
 from __future__ import annotations

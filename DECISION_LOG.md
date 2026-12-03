@@ -20,6 +20,8 @@ Status values: **Accepted** (made by the architect within delegated authority) �
 | 012 | Controlled release replaces extended paper trading | Accepted |
 | 013 | Trading desk: Claude trades through Robinhood MCP, guarded by a hook | Accepted (owner-directed) |
 | 014 | Cloud desk: claude.ai connector, desk-mode environment, deterministic plan | Accepted (owner approvals pending) |
+| 015 | Compounding-first objective at USD 150 starting capital | **Accepted — owner decision 2026-12-03** |
+| 016 | Third-party trading skills: adapt ideas into a MoneyTree skill, vendor none | Accepted |
 
 ---
 
@@ -124,6 +126,64 @@ Open verification before committing: Tradier personal-token expiry, index-option
 **Consequences / limits.** If a run fails to publish, the next run undercounts that run's opens. The bound is one run's opens, and the separate funded account caps the loss. Holidays are not modelled in the expiry deadline; a holiday only makes the deadline fire earlier. The planner trusts the agent's transcription of Robinhood data. Mitigations: strict parsing, a staleness check, and the guard re-checking every order at call time.
 **Owner-level issues raised (not decided by the architect).** (a) ADR-011 / Anthropic Consumer Terms §3: if the owner's Claude plan is a consumer plan, scheduled trading through it may conflict with the terms. The owner must confirm the plan type or accept the risk. (b) With `max_csp_collateral_usd = 2500`, CSPs on SPY/QQQ/IWM are impossible, so the desk can do nothing useful until the universe or limits change (CR-2026-12-03-desk-universe).
 
+## ADR-015 — Compounding-first objective at USD 150 starting capital
+**Date:** 2026-12-03 · **Status:** Accepted — owner decision (owner's statement of philosophy, this session)
+**Owner decision.** Starting capital is **USD 150** (resolves OI-1). No further deposits will be made to suit a
+strategy. The objective is to **maximise sustainable compounded account growth**: consistent, repeatable,
+modest gains with positive expectancy after all costs, few and small losses, and a low probability of
+exhausting the account. It is not to maximise profit per trade. 2% is an illustration, not a target.
+Example: 25 account gains of 2% turn USD 150 into about USD 246, more than one 50% gain (USD 225).
+**Architect's translation into rules** (REQUIREMENTS §11, CG-01 – CG-10):
+1. **Objective function:** expected log growth of the account (median compounded wealth), net of costs,
+   subject to P(equity ever ≤ 80% of start within three years) ≤ 5%. Sharpe, win rate and per-trade
+   profit are reported, not optimised.
+2. **Sizing comes from ruin risk.** By the growth-security frontier, a 5% chance of ever touching the 20%
+   halt allows about 0.14× full Kelly. At full Kelly the chance is about 80%. Exposure is derived per
+   strategy by resampling (study v2).
+3. **Execution realism is part of the strategy:** settled cash (T+1), USD 1 minimum dollar orders,
+   fractional ETF shares, spreads and slippage on both sides.
+4. **Strategy set follows capital (capital tiers, `docs/STRATEGY_SELECTION.md`).** At USD 150, options are
+   effectively unavailable: one ATM SPY call costs about USD 1,000+, and a CSP needs strike × 100.
+   Fractional-share ETF strategies are the feasible set. Options are re-evaluated automatically when equity
+   crosses a tier.
+5. **ETF share purchases are outside the desk guard today** (GR-06 covers options only). Trading a
+   selected ETF rule needs an owner-approved scope change (a change request is drafted only once a rule
+   passes validation; study v2 selected none). Live trading stays
+   disabled until validation passes and the owner authorises it.
+**Result of study v2 (same day):** no candidate passed every gate. The lockbox was not opened. The
+outcome is "no strategy qualifies: preserve capital" (`evidence/strategies/small-account-v2/20261203T153732Z/`).
+**Consequences.** Study v2 replaces v1 (never run) and adds trials. The charter, requirements, validation
+plan (G16–G18), architecture and methodology are updated. The desk's CSP planner stays as is, but it is
+idle at this capital (RF-007).
+
+## ADR-016 — Third-party trading skills: adapt, don't vendor
+**Date:** 2026-12-03 · **Status:** Accepted
+**Context.** The owner asked to add skills from jakeschincariol/trader-skill, jakeschincariol/day-trader-skill,
+zubair-trabzada/ai-trading-claude and staskh/trading_skills. Each was cloned at a pinned commit into an
+isolated scratch directory and read in full by two independent reviewers. Nothing was executed.
+Evidence: `SKILLS_INVENTORY.md` §1.6.
+**Findings.**
+- jakeschincariol (both, MIT): clean standard-library code, about 465 tests, no hooks. But `trader-broker`
+  makes Claude call Alpaca/IBKR order tools directly, with keys in the desktop config. The "yes" check is
+  passed by the AI itself, so it is not independent. The SKILL.md files tell the AI to choose and place
+  orders.
+- zubair-trabzada (MIT): prompt templates only. Every number comes from WebSearch (prompt-injection
+  surface). "Trade Score" and "Strong Buy" are LLM judgement presented as quantitative. Installs globally
+  via `curl | bash`. No tests. A wrong probability-of-profit formula (credit/width).
+- staskh (MIT): active, tested. But its IBKR MCP exposes `placeOrder` behind an AI-settable `execute`
+  flag. Correlation is computed on price levels (a bug). Earnings lookup fails open. Installs are unpinned.
+**Decision.** Vendor none of them. Adapt the sound ideas into a new project skill `compounding-research`
+(RED/GREEN tested) and into MoneyTree's own code:
+- break-even 1/(1+R) and stop-first intrabar ordering → `growth`, `research.e1_targets`
+- min-of-limits integer-cent sizing → CR for the ETF sleeve
+- completed-bar discipline → `strategies.swing`
+- fail-closed event calendar (FOMC/earnings) → backlog, inverted from staskh's fail-open design
+- risk-rule catalogue with "exits are never blocked" → already the guard's principle; the catalogue is
+  noted for the ETF guard
+**Why this is safe.** MoneyTree's rule that AI never selects or submits orders outside the deterministic
+desk (ADR-001/013/014) is incompatible with the broker skills as written. Adapting ideas leaves no
+third-party code in any order path.
+
 ---
 
 ## Review findings log
@@ -137,3 +197,5 @@ Open verification before committing: Tradier personal-token expiry, index-option
 | RF-005 | 2026-12-03 | Architect (cloud reassessment) | High | In cloud runs the guard's daily count and duplicate history reset every run; a claude.ai connector also reaches development sessions | ADR-014: git-backed state (fail closed) and desk-mode env gate |
 | RF-006 | 2026-12-03 | Test (round-trip) | Medium | First `publish()` draft overwrote remote guard history with the local log before merging | Fixed before commit; `test_publish_and_read_back_roundtrip` |
 | RF-007 | 2026-12-03 | Planner analysis | High | Watchlist SPY/QQQ/IWM is incompatible with the $2,500 CSP collateral limit: no CSP can ever qualify | CR-2026-12-03-desk-universe (owner decision) |
+| RF-008 | 2026-12-03 | Skill review (ADR-016) | High | Three of four requested skill repos give an AI direct order-placement tools (Alpaca/IBKR) | Not vendored; ideas adapted only |
+| RF-009 | 2026-12-03 | Exploratory study E1 | Info | On SPY 2005–2018, win rate moved from 16% to 93% with the same entries just by changing target/stop; 6 of 25 settings with > 80% wins lost money | Methodology: win rate never used as evidence of edge (CG-04) |
