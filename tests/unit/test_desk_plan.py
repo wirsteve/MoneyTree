@@ -19,6 +19,7 @@ from moneytree.strategies.csp import Candidate, assess, select, tick_round_down
 from riskgate.limits import Limits
 
 WED_11AM_ET = datetime(2026, 12, 2, 16, 0, tzinfo=UTC)
+CSP = frozenset({"cash_secured_put"})
 TODAY = date(2026, 12, 2)
 EXP = TODAY + timedelta(days=37)  # 2027-01-08, a Friday
 LIMITS = Limits(
@@ -51,6 +52,7 @@ def snapshot(**over: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
         "as_of": (WED_11AM_ET - timedelta(minutes=2)).isoformat(),
         "free_settled_cash": "5000",
+        "equity": "20000",
         "positions": [],
         "open_orders": [],
         "underlyings": {"SOFI": "20", "F": "11", "SPY": "600"},
@@ -206,7 +208,7 @@ def test_select_respects_delta_band_and_budget() -> None:
 
 
 def test_plan_opens_csps_with_guard_compliant_orders() -> None:
-    plan = build(parse(snapshot()), LIMITS, WED_11AM_ET, halted=False)
+    plan = build(parse(snapshot()), LIMITS, WED_11AM_ET, halted=False, approved=CSP)
     assert {o["symbol"] for o in plan.opens} == {"SOFI", "F"}
     for o in plan.opens:
         assert o["action"] == "sell_to_open" and o["order_type"] == "limit" and o["quantity"] == 1
@@ -230,7 +232,7 @@ def test_plan_halted_closes_but_never_opens() -> None:  # GR-16
             }
         ]
     )
-    plan = build(parse(raw), LIMITS, WED_11AM_ET, halted=True)
+    plan = build(parse(raw), LIMITS, WED_11AM_ET, halted=True, approved=CSP)
     assert plan.opens == []
     assert plan.closes and plan.closes[0]["action"] == "buy_to_close"
     assert plan.closes[0]["limit_price"] == "0.42"
@@ -238,11 +240,11 @@ def test_plan_halted_closes_but_never_opens() -> None:  # GR-16
 
 def test_plan_no_opens_on_stale_snapshot_or_closed_market() -> None:
     stale = snapshot(as_of=(WED_11AM_ET - timedelta(minutes=30)).isoformat())
-    plan = build(parse(stale), LIMITS, WED_11AM_ET, halted=False)
+    plan = build(parse(stale), LIMITS, WED_11AM_ET, halted=False, approved=CSP)
     assert plan.opens == [] and plan.exceptions
     saturday = datetime(2026, 12, 5, 16, 0, tzinfo=UTC)
     sat_snap = snapshot(as_of=saturday.isoformat())
-    assert build(parse(sat_snap), LIMITS, saturday, halted=False).opens == []
+    assert build(parse(sat_snap), LIMITS, saturday, halted=False, approved=CSP).opens == []
 
 
 def test_plan_cancels_stale_orders() -> None:
@@ -252,7 +254,9 @@ def test_plan_cancels_stale_orders() -> None:
             {"id": "new", "created_at": (WED_11AM_ET - timedelta(minutes=1)).isoformat()},
         ]
     )
-    assert [c["id"] for c in build(parse(raw), LIMITS, WED_11AM_ET, halted=False).cancels] == ["old"]
+    assert [c["id"] for c in build(parse(raw), LIMITS, WED_11AM_ET, halted=False, approved=CSP).cancels] == [
+        "old"
+    ]
 
 
 def test_plan_skips_held_symbols() -> None:
@@ -271,7 +275,7 @@ def test_plan_skips_held_symbols() -> None:
             }
         ]
     )
-    plan = build(parse(raw), LIMITS, WED_11AM_ET, halted=False)
+    plan = build(parse(raw), LIMITS, WED_11AM_ET, halted=False, approved=CSP)
     assert "SOFI" not in {o["symbol"] for o in plan.opens}
 
 
@@ -288,3 +292,10 @@ def test_cli_unreadable_snapshot_exit_code(
     good.write_text(json.dumps(snapshot()))
     assert cli.main(["plan", str(good)]) == 0
     assert list((tmp_path / "logs").glob("*.md"))
+
+
+def test_no_opens_without_approval_or_capital() -> None:  # small-account study v1; charter approvals
+    unapproved = build(parse(snapshot()), LIMITS, WED_11AM_ET, halted=False)
+    assert unapproved.opens == [] and any("not a validated" in n for n in unapproved.notes)
+    small = build(parse(snapshot(equity="150")), LIMITS, WED_11AM_ET, halted=False, approved=CSP)
+    assert small.opens == [] and any("needs equity" in n for n in small.notes)

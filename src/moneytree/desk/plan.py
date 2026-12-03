@@ -15,6 +15,8 @@ from typing import Any
 from moneytree.common.snapshot import Position, Snapshot
 from moneytree.positions.exits import ET, Exit, evaluate_all
 from moneytree.strategies.csp import NICKEL, PENNY, PENNY_LIMIT, Candidate, select, tick_round_down
+from moneytree.strategies.tiers import MarketInputs
+from moneytree.strategies.tiers import cash_secured_put as csp_feasibility
 from riskgate.guard import MARKET_CLOSE, MARKET_OPEN, SATURDAY, Context, decide
 from riskgate.limits import Limits
 
@@ -98,7 +100,9 @@ def market_open(now: datetime) -> bool:
     return local.weekday() < SATURDAY and MARKET_OPEN <= local.time() < MARKET_CLOSE
 
 
-def build(snap: Snapshot, limits: Limits, now: datetime, *, halted: bool) -> Plan:
+def build(
+    snap: Snapshot, limits: Limits, now: datetime, *, halted: bool, approved: frozenset[str] = frozenset()
+) -> Plan:
     plan = Plan(generated_at=now)
     for o in snap.open_orders:
         if now - o.created_at >= STALE_ORDER_AGE:
@@ -116,12 +120,19 @@ def build(snap: Snapshot, limits: Limits, now: datetime, *, halted: bool) -> Pla
         else:
             plan.exceptions.append(f"close refused by guard pre-check: {d.reasons}")
 
-    _plan_opens(plan, snap, limits, now, halted=halted, ctx=check_ctx)
+    _plan_opens(plan, snap, limits, now, halted=halted, ctx=check_ctx, approved=approved)
     return plan
 
 
 def _plan_opens(
-    plan: Plan, snap: Snapshot, limits: Limits, now: datetime, *, halted: bool, ctx: Context
+    plan: Plan,
+    snap: Snapshot,
+    limits: Limits,
+    now: datetime,
+    *,
+    halted: bool,
+    ctx: Context,
+    approved: frozenset[str],
 ) -> None:
     if halted:
         plan.notes.append("kill switch on: no new positions")
@@ -136,6 +147,15 @@ def _plan_opens(
         return
     if not limits.allow_cash_secured_puts:
         plan.notes.append("cash-secured puts disabled in limits")
+        return
+    if "cash_secured_put" not in approved:
+        plan.notes.append("cash_secured_put is not a validated, owner-approved strategy: no new positions")
+        return
+    feas = csp_feasibility(snap.equity, MarketInputs())
+    if not feas.feasible:
+        plan.notes.append(
+            f"cash_secured_put needs equity >= ${feas.min_equity} ({feas.detail}): no new positions"
+        )
         return
     held = {p.quote.symbol for p in snap.positions}
     unaffordable = sorted(

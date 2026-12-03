@@ -111,3 +111,10 @@ def test_long_option_proxy_routes_through_riskgate() -> None:  # options-backtes
     assert "GR-10" in res.guard_reasons
     for t in res.trades:
         assert (t.exit_day - t.entry_day).days <= 30
+
+
+def test_month_ends_cache_matches_reference() -> None:
+    days = weekdays(date(2019, 1, 1), 400)
+    p = alloc.Prices({"X": series(days, lambda i: 100 + i)})
+    for asof in (days[50], days[199], days[-1]):
+        assert p.month_ends("X", asof) == alloc.month_end_closes(p.history("X", asof))

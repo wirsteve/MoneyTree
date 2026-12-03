@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date
 
-from moneytree.backtest.allocation import Prices, Weights, month_end_closes
+from moneytree.backtest.allocation import Prices, Weights
 
 UNIVERSE = (
     *("SPY", "QQQ", "IWM", "MDY", "EFA", "EEM", "VGK", "EWJ", "TLT", "IEF", "SHY", "LQD", "HYG", "TIP"),
@@ -18,7 +18,7 @@ SMA_MONTHS = 10
 
 
 def above_sma(prices: Prices, sym: str, asof: date) -> bool | None:
-    m = month_end_closes(prices.history(sym, asof))
+    m = prices.month_ends(sym, asof)
     if len(m) < SMA_MONTHS:
         return None
     return m[-1] > sum(m[-SMA_MONTHS:]) / SMA_MONTHS
@@ -26,10 +26,9 @@ def above_sma(prices: Prices, sym: str, asof: date) -> bool | None:
 
 def momentum(prices: Prices, sym: str, asof: date, lookback: int) -> float | None:
     """Return from month-end t-lookback to t-1 (skips the most recent month)."""
-    hist = prices.history(sym, asof)
-    if len(hist) < MIN_HISTORY_DAYS:
+    if prices.count(sym, asof) < MIN_HISTORY_DAYS:
         return None
-    m = month_end_closes(hist)
+    m = prices.month_ends(sym, asof)
     if len(m) < lookback + 1:
         return None
     return m[-2] / m[-1 - lookback] - 1

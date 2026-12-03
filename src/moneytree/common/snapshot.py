@@ -4,6 +4,7 @@ Schema (JSON, all prices as strings or numbers in USD, dates ISO):
 {
   "as_of": "2026-12-03T15:05:00+00:00",        # when the data was read (UTC)
   "free_settled_cash": "1800.00",              # settled cash not already reserved as put collateral
+  "equity": "2000.00",                         # optional: account value; defaults to free_settled_cash
   "rate": 0.04,                                # optional risk-free rate (decimal), default 0.04
   "positions": [{"symbol": "IWM", "option_type": "put", "strike": "220", "expiration": "2027-01-15",
                  "quantity": 1, "direction": "short"|"long", "avg_price": "1.10",
@@ -108,6 +109,7 @@ class Snapshot:
     as_of: datetime
     free_settled_cash: Decimal
     rate: float
+    equity: Decimal
     positions: tuple[Position, ...]
     open_orders: tuple[OpenOrder, ...]
     underlyings: dict[str, Decimal]
@@ -153,6 +155,7 @@ def parse(data: dict[str, Any]) -> Snapshot:
         as_of=_ts(data.get("as_of"), "as_of"),
         free_settled_cash=_dec(data.get("free_settled_cash"), "free_settled_cash"),
         rate=float(data.get("rate", DEFAULT_RATE)),
+        equity=_dec(data.get("equity", data.get("free_settled_cash")), "equity"),
         positions=tuple(positions),
         open_orders=tuple(
             OpenOrder(str(o.get("id")), _ts(o.get("created_at"), f"open_orders[{i}].created_at"))

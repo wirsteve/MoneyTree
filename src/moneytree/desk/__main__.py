@@ -22,6 +22,16 @@ from riskgate.limits import load_limits
 REPO = Path(__file__).resolve().parents[3]
 DESK = REPO / "trading-desk"
 SNAPSHOT_UNREADABLE = 3
+APPROVED = REPO / "strategies" / "registry" / "approved"
+
+
+def approved_structures() -> frozenset[str]:
+    """Structures with an owner-approved strategy version, e.g. approved/cash_secured_put-v1.toml."""
+    return (
+        frozenset(p.stem.split("-v")[0] for p in APPROVED.glob("*.toml"))
+        if APPROVED.exists()
+        else frozenset()
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, json.JSONDecodeError, SnapshotError, TypeError, ValueError) as exc:
         print(json.dumps({"error": f"snapshot unreadable: {exc}", "opens": [], "closes": []}))
         return SNAPSHOT_UNREADABLE
-    plan = build(snap, limits, now, halted=(DESK / "KILL").exists())
+    plan = build(snap, limits, now, halted=(DESK / "KILL").exists(), approved=approved_structures())
     report = DESK / "logs" / f"{now.astimezone(ET).date().isoformat()}.md"
     report.parent.mkdir(parents=True, exist_ok=True)
     with report.open("a") as f:

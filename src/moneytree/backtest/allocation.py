@@ -24,6 +24,30 @@ class Prices:
     def __init__(self, bars: dict[str, list[Bar]]) -> None:
         self.bars = bars
         self.idx = {s: {b.day: i for i, b in enumerate(bs)} for s, bs in bars.items()}
+        self._me: dict[str, list[Bar]] = {
+            s: [b for i, b in enumerate(bs) if i + 1 == len(bs) or bs[i + 1].day.month != b.day.month]
+            for s, bs in bars.items()
+        }
+
+    def count(self, sym: str, asof: date) -> int:
+        """Number of bars at or before asof."""
+        return len(self.history(sym, asof))
+
+    def month_ends(self, sym: str, asof: date) -> list[float]:
+        """Month-end adjusted closes up to asof; the last entry is the close on or before asof."""
+        me = self._me.get(sym, [])
+        lo, hi = 0, len(me)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if me[mid].day <= asof:
+                lo = mid + 1
+            else:
+                hi = mid
+        out = [b.close for b in me[:lo]]
+        hist = self.history(sym, asof)
+        if hist and (lo == 0 or me[lo - 1].day != hist[-1].day):
+            out.append(hist[-1].close)  # asof is mid-month: current month's close so far
+        return out
 
     def history(self, sym: str, asof: date) -> list[Bar]:
         bs = self.bars.get(sym, [])
