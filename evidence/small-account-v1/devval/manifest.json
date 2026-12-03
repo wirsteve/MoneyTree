@@ -1,0 +1,141 @@
+{
+ "data": {
+  "AGG": {
+   "sha256": "8a06982a7768d194a8085f7ecb378d1cea50d08b935322b9e3220d1af179a440",
+   "source": "yahoo chart v8"
+  },
+  "DBC": {
+   "sha256": "f3ccfa24a33fe43267ac7b3ed3e5026991bca1c5a71d3375604bb6a8d61e3328",
+   "source": "yahoo chart v8"
+  },
+  "EEM": {
+   "sha256": "97f30297c5871305c518b887e1ac8cca29cc3d2ae614aff280433e84001a84ae",
+   "source": "yahoo chart v8"
+  },
+  "EFA": {
+   "sha256": "c7e4b41a5cd32296cae31044d458278455ed155996255d5b34240cd0f443ba47",
+   "source": "yahoo chart v8"
+  },
+  "EWJ": {
+   "sha256": "07bd074d758870a74e1e6c24959927f25665ffa41426d7db99cee90330a12634",
+   "source": "yahoo chart v8"
+  },
+  "GLD": {
+   "sha256": "d1fad9aca2db922ab0548a1e87a21059cefc40f3674c14dc78268ad2a2b77c92",
+   "source": "yahoo chart v8"
+  },
+  "HYG": {
+   "sha256": "bf8621fc513580475b0ae2a77b66713f3d925b7fe9efc4976c67a18831f073bc",
+   "source": "yahoo chart v8"
+  },
+  "IEF": {
+   "sha256": "2b7e4a42f93366718341b62fb631dc7f7482f38c2d9c140ee47ba8c8e8c18195",
+   "source": "yahoo chart v8"
+  },
+  "IWM": {
+   "sha256": "49fa7b372d7933a12c64754ccab723d80cc32998545d849262964424549bc734",
+   "source": "yahoo chart v8"
+  },
+  "IYR": {
+   "sha256": "ee814a642af9b38f7829886efe2eb262b7a76203df4879c1c5d86fc2a3edef71",
+   "source": "yahoo chart v8"
+  },
+  "LQD": {
+   "sha256": "9ff694c1e4b9e25ef91ea0330106bc6ab80a8ca24123bbb82b33f565103d2424",
+   "source": "yahoo chart v8"
+  },
+  "MDY": {
+   "sha256": "aeb30c7e2fa083e7e9ef0bd04276d4ae0f82550fb0b18c4a80aeda9bf44ad0a0",
+   "source": "yahoo chart v8"
+  },
+  "QQQ": {
+   "sha256": "c66cf92681ef3328da3b369a9014192492f1d921ea3a3b5f43041bbc109ce999",
+   "source": "yahoo chart v8"
+  },
+  "SHY": {
+   "sha256": "7e15d18030a9db2d7947ee807f20fbb46ea8659148cd7008deb05fb4b3aa653f",
+   "source": "yahoo chart v8"
+  },
+  "SLV": {
+   "sha256": "1bfd99db2f66abf0af15c5bd3c55f5e9f426c13a0fb8fca817c35636348772ca",
+   "source": "yahoo chart v8"
+  },
+  "SPY": {
+   "sha256": "26ba3956b455ce3a8e0e1230d745708cd6c35cf38f91732abf17c94fb3dd8a57",
+   "source": "yahoo chart v8"
+  },
+  "TIP": {
+   "sha256": "c7401019974dcdd6c139c99b955f367a5ba1f86f82cfcd84ae31bf836bc789d5",
+   "source": "yahoo chart v8"
+  },
+  "TLT": {
+   "sha256": "4c66f1ce1e289ddd6645b048427390e8a13d31e28559f09558cd48df3209333b",
+   "source": "yahoo chart v8"
+  },
+  "USO": {
+   "sha256": "961d047a11308f06f3c6020e4378ed33500ade54c9d6ef7daea7dc7d73a6c692",
+   "source": "yahoo chart v8"
+  },
+  "VGK": {
+   "sha256": "dc83f485c2fcd650b6bd9973471b21b84d4fbd26cd2a6eee59ea81c13a02180c",
+   "source": "yahoo chart v8"
+  },
+  "VNQ": {
+   "sha256": "92871d732f90b4a10a264709b77890e90a04ecf72216e04deaa0a6c154d2067e",
+   "source": "yahoo chart v8"
+  },
+  "XLB": {
+   "sha256": "ba29d915eb4445e20351e20e733e5142399e307f2cfdb6b40e04060ab7e93d84",
+   "source": "yahoo chart v8"
+  },
+  "XLE": {
+   "sha256": "bc85eb9574a68a9e32181af2d7a179b9b86365f8a3b5cb392319904d61e03065",
+   "source": "yahoo chart v8"
+  },
+  "XLF": {
+   "sha256": "4513732ea9a9552e8139b278fb98c6e894926db3d1598d5d6dde970c3f02c84d",
+   "source": "yahoo chart v8"
+  },
+  "XLI": {
+   "sha256": "fd6beb4e74d82a02e2a9ebb03db4ec0a409f6752dcc7461b9855aeecdd597776",
+   "source": "yahoo chart v8"
+  },
+  "XLK": {
+   "sha256": "092e062ee0043116b19e3097ff91c4012deed8c1768eaa9917769dd84f8b05ae",
+   "source": "yahoo chart v8"
+  },
+  "XLP": {
+   "sha256": "a2867dcda2c548207abc4b7271a949cba50573a09129e49e9b48e53b6f550daa",
+   "source": "yahoo chart v8"
+  },
+  "XLU": {
+   "sha256": "9459b4c3c20502317d554da956c7da4a95ea3838e76a948579fef0c0ef9d410c",
+   "source": "yahoo chart v8"
+  },
+  "XLV": {
+   "sha256": "0cf35c442ba652b49c18e46aa775cbc9d171ca57326e9c3c09910b327bcf28c2",
+   "source": "yahoo chart v8"
+  },
+  "XLY": {
+   "sha256": "34cfe93214664ad94f6d1a4977d404a9907a66570eece3a2929104e98f327f71",
+   "source": "yahoo chart v8"
+  },
+  "^VIX": {
+   "sha256": "4d904d55868447f2564da41789ab98a1e010a6cc32febb6f71982eb8e95b810a",
+   "source": "yahoo chart v8"
+  }
+ },
+ "git_commit": "8dc533f63ee7bfef0acb91d90b6fbdbec4d33129",
+ "git_dirty": true,
+ "outputs": {
+  "results.json": "76f1e2979f0ffe4e04973f400e9736881aef8cba63c05cd4e9f85153c94194ab"
+ },
+ "python": "3.13.18",
+ "run_id": "small-account-v1-devval-8dc533f6",
+ "seeds": {
+  "bootstrap": 20261203
+ },
+ "spec_sha256": "1ea63e857179e5551ee0de7906a1df33c32c06e56de03f590174835462943b07",
+ "utc": "2026-12-03T15:34:16.980138+00:00",
+ "uv_lock_sha256": "1f77868e996e299b9a072ecaa29223a8905772bbc8942d063fb4ae5457e191ff"
+}

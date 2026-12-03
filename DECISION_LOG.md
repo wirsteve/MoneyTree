@@ -20,6 +20,7 @@ Status values: **Accepted** (made by the architect within delegated authority) �
 | 012 | Controlled release replaces extended paper trading | Accepted |
 | 013 | Trading desk: Claude trades through Robinhood MCP, guarded by a hook | Accepted (owner-directed) |
 | 014 | Cloud desk: claude.ai connector, desk-mode environment, deterministic plan | Accepted (owner approvals pending) |
+| 015 | Capital-adaptive strategy selection (USD 150 account) | Accepted; no strategy qualifies, capital preserved |
 
 ---
 
@@ -124,6 +125,16 @@ Open verification before committing: Tradier personal-token expiry, index-option
 **Consequences / limits.** If a run fails to publish, the next run undercounts that run's opens. The bound is one run's opens, and the separate funded account caps the loss. Holidays are not modelled in the expiry deadline; a holiday only makes the deadline fire earlier. The planner trusts the agent's transcription of Robinhood data. Mitigations: strict parsing, a staleness check, and the guard re-checking every order at call time.
 **Owner-level issues raised (not decided by the architect).** (a) ADR-011 / Anthropic Consumer Terms §3: if the owner's Claude plan is a consumer plan, scheduled trading through it may conflict with the terms. The owner must confirm the plan type or accept the risk. (b) With `max_csp_collateral_usd = 2500`, CSPs on SPY/QQQ/IWM are impossible, so the desk can do nothing useful until the universe or limits change (CR-2026-12-03-desk-universe).
 
+## ADR-015 — Capital-adaptive strategy selection (USD 150 account)
+**Date:** 2026-12-03 · **Status:** Accepted (architect). Outcome: no strategy qualifies; capital is preserved.
+**Context.** The owner fixed starting capital at USD 150 and will not add more. The platform must adapt its strategy choice to equity, never the reverse, and must not lower safeguards to make a strategy fit.
+**Decision.**
+1. **Feasibility comes from the safeguards, not preference.** `moneytree.strategies.tiers` derives the minimum equity for each structure from the GR-11 5% max-loss rule and live market inputs: long option ≈ USD 200+, cash-secured put ≈ USD 9,800, fractional ETF slices ≈ USD 10. `tiers.active(equity, approved)` lists what may run. A structure needs both feasibility and owner approval of a validated version.
+2. **Validation before money.** Candidates are pre-registered (`strategies/registry/candidates/small-account-v1.md`), tested on 2005–2018 dev and 2019–2024 validation data with trial-count-aware gates (DSR ≥ 0.95, bootstrapped DD95 ≤ 10%), and only a winner is evaluated once on the 2025–2026 lockbox.
+3. **Study v1 result: none of 7 variants passed** (`docs/research/small-account-study-v1.md`). The lockbox was not opened. The desk planner opens nothing unless a structure is approved and feasible, so the account stays in cash.
+4. **Growth path.** The tier check re-runs on every desk run, so structures unlock automatically as equity grows. Research continues under study v2 (pre-registered separately; trials counted cumulatively).
+**Consequences.** No trades for now; this is the intended outcome when nothing is statistically credible. Trading ETFs would need a GR-06 scope change request, drafted only if a variant qualifies. Owner-level items stay with the owner: limits, approvals, data costs.
+
 ---
 
 ## Review findings log
@@ -137,3 +148,4 @@ Open verification before committing: Tradier personal-token expiry, index-option
 | RF-005 | 2026-12-03 | Architect (cloud reassessment) | High | In cloud runs the guard's daily count and duplicate history reset every run; a claude.ai connector also reaches development sessions | ADR-014: git-backed state (fail closed) and desk-mode env gate |
 | RF-006 | 2026-12-03 | Test (round-trip) | Medium | First `publish()` draft overwrote remote guard history with the local log before merging | Fixed before commit; `test_publish_and_read_back_roundtrip` |
 | RF-007 | 2026-12-03 | Planner analysis | High | Watchlist SPY/QQQ/IWM is incompatible with the $2,500 CSP collateral limit: no CSP can ever qualify | CR-2026-12-03-desk-universe (owner decision) |
+| RF-008 | 2026-12-03 | Study v1 | High | At USD 150 the 5% max-loss rule (USD 7.50) rules out every listed option structure; reaching CSP size by compounding takes decades | ADR-015: capital-adaptive tiers; preserve capital; study v2 |

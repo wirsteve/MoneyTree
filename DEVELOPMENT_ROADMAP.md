@@ -35,7 +35,16 @@ Phases 7 and 8 run in parallel once Phase 6's interfaces exist. Real money is fi
 4. Write `docs/threat-model.md`.
 5. Request Codex architecture review.
 
-## Current track (ADR-013/014): cloud trading desk
+## Current track (ADR-015): USD 150 small-account research
+Study v1 done: no variant passed the gates, lockbox untouched, capital preserved
+(`docs/research/small-account-study-v1.md`). Next, in order:
+1. Study v2 pre-registration: longer history (1993+), volatility-targeted sizing of trend rules;
+   trial count carries over from v1 (N ≥ 7).
+2. Zero-risk shadow tracking of the closest candidate (C2 GTAA-5) to build a live out-of-sample record.
+3. If a variant passes all gates: lockbox evaluation once, then a GR-06 scope change request and owner
+   approval before any order.
+
+## Desk track (ADR-013/014): cloud trading desk
 Built and tested: guard with desk-mode and cross-run state; Black-Scholes/IV; deterministic desk planner
 (exits, CSP screening, guard pre-check); daily report section. Next, in order:
 1. Owner connects Robinhood (`docs/owner/connect-robinhood.md`). A read-only session then pins the tool
