@@ -18,6 +18,8 @@ Status values: **Accepted** (made by the architect within delegated authority) �
 | 010 | Minimal skill set: two custom, two vendored | Accepted |
 | 011 | LLM usage boundaries and Anthropic terms | Accepted (owner to note) |
 | 012 | Controlled release replaces extended paper trading | Accepted |
+| 013 | Trading desk: Claude trades through Robinhood MCP, guarded by a hook | Accepted (owner-directed) |
+| 014 | Cloud desk: claude.ai connector, desk-mode environment, deterministic plan | Accepted (owner approvals pending) |
 
 ---
 
@@ -110,6 +112,18 @@ Open verification before committing: Tradier personal-token expiry, index-option
 **Rationale.** The owner chose Robinhood's agentic product. CLAUDE.md text alone is not reliably followed; a hook is enforced by the harness, not by the model. Robinhood's own controls (separate cash account, approvals, notifications, one-tap disconnect) are the outer layer.
 **Limits.** A session with shell access could in principle bypass local checks; the `origin/main` check, harness hook snapshotting and Robinhood-side controls are the backstops. Hooks only run in Claude Code (CLI, desktop Code, cloud), not in the plain Claude chat app, so the desk must run from Claude Code. Daily-count and duplicate state live in `trading-desk/logs/guard.jsonl` on the machine running the desk: run the desk from one place. Robinhood's tool input schema is unpinned until first login; until then the guard blocks any order it cannot read.
 
+## ADR-014 — Cloud desk: claude.ai connector, desk-mode environment, deterministic plan
+**Date:** 2026-12-03 · **Status:** Accepted (architect); owner approvals pending for the environment, schedule and merge
+**Context.** The owner has no local Claude install, so ADR-013's "connect with `claude mcp add` on a PC" path is unavailable. Claude Code cloud sessions run hooks, read claude.ai connectors at session start, and can be started on a schedule. Three gaps appear in the cloud: (1) the Robinhood connector is attached to every session, including development sessions; (2) each run starts from a fresh clone, so the guard's daily count and duplicate history would reset; (3) ADR-013 still leaves trade selection to model judgment, against ADR-001's intent.
+**Decision.**
+1. **Connector.** The owner adds Robinhood as a claude.ai custom connector named "Robinhood" (`docs/owner/connect-robinhood.md`). Tool names become `mcp__Robinhood__*`, which the guard recognises.
+2. **Desk mode.** The guard blocks every Robinhood write tool unless the hook process has `MONEYTREE_DESK=1`. Only a dedicated "MoneyTree Desk" cloud environment sets it. A session cannot change its hook's environment from Bash, so development sessions cannot trade even after `settings.proposed.json` lifts the blanket deny.
+3. **Cross-run state.** Desk runs publish `trading-desk/logs/` to the `desk-state` branch (`hook.py --publish`, git plumbing, working tree untouched). Before any `place_*`, the hook fetches that branch and merges its records into the daily-count and duplicate checks. If the history cannot be read, opening orders are blocked (fail closed).
+4. **Deterministic plan.** The agent only gathers data into a snapshot and executes `python -m moneytree.desk plan`. Code decides exits (GR-07 deadline, 21 DTE, 50% profit, ±50% long) and CSP entries (30–45 DTE, 0.20–0.30 delta from our own IV, ≤ 10% spread, collateral within limits and free settled cash). Every proposed order is pre-checked with `riskgate.decide`. Long options are no longer opened (no validated edge; tightening).
+5. **Scheduling.** Two weekday scheduled tasks in the desk environment: an entry/management run mid-morning and a management run around 15:00 ET (the GR-07 cut-off is 15:30). Push notifications carry "OWNER ACTION" summaries (OX-04, management by exception).
+**Consequences / limits.** If a run fails to publish, the next run undercounts that run's opens. The bound is one run's opens, and the separate funded account caps the loss. Holidays are not modelled in the expiry deadline; a holiday only makes the deadline fire earlier. The planner trusts the agent's transcription of Robinhood data. Mitigations: strict parsing, a staleness check, and the guard re-checking every order at call time.
+**Owner-level issues raised (not decided by the architect).** (a) ADR-011 / Anthropic Consumer Terms §3: if the owner's Claude plan is a consumer plan, scheduled trading through it may conflict with the terms. The owner must confirm the plan type or accept the risk. (b) With `max_csp_collateral_usd = 2500`, CSPs on SPY/QQQ/IWM are impossible, so the desk can do nothing useful until the universe or limits change (CR-2026-12-03-desk-universe).
+
 ---
 
 ## Review findings log
@@ -120,3 +134,6 @@ Open verification before committing: Tradier personal-token expiry, index-option
 | RF-002 | 2026-12-03 | Skill review | Medium | Vendored `differential-review` delegated to an uninstalled agent and two uninstalled skills | Marked local adaptation section added (SKILLS_INVENTORY §6) |
 | RF-003 | 2026-12-03 | Skill review | Medium | `guardrail-change-control` allowed "bug fixes" to checks, a loophole for loosening | Added test-for-loosening rule |
 | RF-004 | 2026-12-03 | Settings review | Low | `./`-anchored deny rules depend on session working directory | Owner action OA-1 |
+| RF-005 | 2026-12-03 | Architect (cloud reassessment) | High | In cloud runs the guard's daily count and duplicate history reset every run; a claude.ai connector also reaches development sessions | ADR-014: git-backed state (fail closed) and desk-mode env gate |
+| RF-006 | 2026-12-03 | Test (round-trip) | Medium | First `publish()` draft overwrote remote guard history with the local log before merging | Fixed before commit; `test_publish_and_read_back_roundtrip` |
+| RF-007 | 2026-12-03 | Planner analysis | High | Watchlist SPY/QQQ/IWM is incompatible with the $2,500 CSP collateral limit: no CSP can ever qualify | CR-2026-12-03-desk-universe (owner decision) |

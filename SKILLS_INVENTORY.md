@@ -54,6 +54,27 @@ Nothing in this section is used by the production runtime. Production contains n
 | Pay-per-call "trading signal" MCPs from the registry | Wallet payments, opaque hosted logic, unverifiable |
 | ValuEdge Stock Screener connector (appeared in the owner's account during this session) | Not reviewed; equity-fundamentals screener with no options data; not needed. Not to be used for MoneyTree work unless reviewed and added here |
 
+## 1.5 Connector and plugin review — 2026-12-03 (session 3)
+
+The owner's account now exposes many claude.ai connectors and plugins. Each was assessed for MoneyTree.
+Nothing here enters the production plane (the planner and guard use only the standard library).
+
+| Component | Decision | Use / reason |
+|---|---|---|
+| **Robinhood Agentic Trading** (claude.ai custom connector, `agent.robinhood.com/mcp/trading`) | **ADOPTED** behind the guard (ADR-003/013/014) | Desk data and orders. Added by the owner (`docs/owner/connect-robinhood.md`). Tool schemas to be pinned at first connection |
+| TradingCalc MCP (plugin `tradingcalc`, release 2.17.0) | **ADOPTED, development only** | Independent cross-check for our Black-Scholes/IV code. Signed outputs captured as golden fixtures (`tests/golden/tradingcalc_bs.json`). Never called at run time. Its order-like tool names (`pre_trade_check`, `carry_trade`) are blocked by the guard's non-Robinhood rule, which is harmless |
+| Scheduled tasks + push notifications (Claude Code cloud) | **ADOPTED** | Desk schedule and management-by-exception alerts (OX-03/04/06) without a PC or paid hosting |
+| Gmail / Google Calendar connectors | LATER | Optional email copy of the daily summary. Push covers OX-04. Adopt only if the owner wants email |
+| fiscal-ai, financialfilings, FactSet, S&P, MSCI, Daloopa (plugins) | LATER (research plane) | Fundamentals and earnings dates would let the planner skip expirations spanning earnings. They need owner sign-in and some need paid entitlements. Escalate before use |
+| ValuEdge Stock Screener | REJECTED (unchanged) | Equity fundamentals only, no options data; the desk screens on options liquidity |
+| tradeos, pyvar-portfolio-analytics, morningstar, vanguard-advisor-tools | REJECTED | Discretionary TA / fund / advisor tooling; not deterministic or not relevant to a single-account options desk |
+| equity-research, investment-banking, private-equity, model-builder, earnings-reviewer, market-researcher | REJECTED for the desk | Analyst-report workflows on paid feeds. The earnings calendar need is covered by the LATER row above |
+| Legal, Etsy, SEO, marketing, small-business, design, brand-voice plugins and connectors | REJECTED | Unrelated. They widen the tool surface of every session. Owner action OA-2: disable them for MoneyTree |
+| `dataviz`, `frontend-design` skills | LATER (Phase 5 command center) | Dashboard charts |
+
+**Skills worth acquiring (recommendation, no cost):** none new for now. The gap is data, not skills: an
+earnings-calendar source for the planner (see the LATER row). Re-assess when the command center (Phase 5) starts.
+
 ### 1.4 Environment hardening (in `.claude/settings.json`)
 - `enableAllProjectMcpServers: false` — every MCP server must be approved individually.
 - Deny rules for secrets files, production limits, approved strategy registry, the settings file itself, live-mode flags, and MCP tools whose names suggest orders, cancels, exercise or money movement. These are a convenience layer, not the security boundary: the boundary is that **no live credential exists anywhere an AI runs** (SR-01).

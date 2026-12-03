@@ -35,9 +35,21 @@ Phases 7 and 8 run in parallel once Phase 6's interfaces exist. Real money is fi
 4. Write `docs/threat-model.md`.
 5. Request Codex architecture review.
 
+## Current track (ADR-013/014): cloud trading desk
+Built and tested: guard with desk-mode and cross-run state; Black-Scholes/IV; deterministic desk planner
+(exits, CSP screening, guard pre-check); daily report section. Next, in order:
+1. Owner connects Robinhood (`docs/owner/connect-robinhood.md`). A read-only session then pins the tool
+   schemas, maps Robinhood field names in the guard, and validates the planner on real chains.
+2. Universe decision (CR-2026-12-03-desk-universe), using real liquidity data.
+3. Earnings-date filter and holiday calendar for the planner; replay tests on captured snapshots.
+4. Shadow runs: scheduled desk runs with orders disabled, 10 trading days (ADR-012 R1).
+5. Owner go-live steps (merge, settings, desk environment, schedule). Live trading only after
+   validation and the owner's explicit authorisation.
+
 ## Owner actions available now (optional, each a few minutes)
+- **OA-5 (updated)** Connect Robinhood from a browser, no install needed: `docs/owner/connect-robinhood.md`.
+- **OA-7** Tell Claude which Claude plan you use (Pro/Max consumer or Team/Enterprise). Under ADR-011 the consumer terms prohibit relying on Claude to buy or sell securities. Robinhood lists Claude as a supported client, but this is your call.
 - **OA-1** Replace `.claude/settings.json` with `trading-desk/settings.proposed.json` (adds the guard hook, fixes `./` → `/`, lifts the blanket order deny; the AI is denied edits to this file by design).
-- **OA-5** Connect Robinhood in Claude Code: `claude mcp add robinhood-trading --transport http https://agent.robinhood.com/mcp/trading`, then `/mcp` to log in. Set watchlist and sizes in `trading-desk/limits.toml`.
 - **OA-6** Merge the trading-desk branch to `main` (opening orders stay disabled until the guard is on `main`).
 - **OA-2** Disable unrelated Claude plugins/connectors for MoneyTree sessions (R-34).
 - **OA-3** Enable GitHub branch protection on `main` requiring your review, so AI-authored changes cannot merge without you.
