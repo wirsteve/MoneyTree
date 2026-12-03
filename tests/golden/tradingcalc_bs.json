@@ -1,0 +1,14 @@
+{
+  "source": "TradingCalc MCP 2.17.0, workflow.run_black_scholes / run_implied_volatility, signed results captured 2026-12-03",
+  "bs": [
+    {"spot": 230, "strike": 215, "days": 35, "vol_pct": 22, "rate_pct": 4, "q_pct": 1.2,
+     "call": 16.74831456962707, "put": 1.1897418741771872, "delta_call": 0.8552217294987846, "delta_put": -0.14362824735375498,
+     "vega_per_pct": 0.16123443133731505},
+    {"spot": 20, "strike": 21, "days": 10, "vol_pct": 55, "rate_pct": 4, "q_pct": 0,
+     "call": 0.3550713863163759, "put": 1.33207029332684, "delta_call": 0.316188606493419, "delta_put": -0.683811393506581,
+     "vega_per_pct": 0.011778752522063927}
+  ],
+  "iv": [
+    {"kind": "put", "spot": 230, "strike": 220, "days": 40, "rate_pct": 4, "price": 3.1, "iv_pct": 24.667248586970626}
+  ]
+}
