@@ -71,6 +71,7 @@ source_modules = [
     "moneytree.positions",
     "moneytree.monitoring",
     "moneytree.command_center",
+    "moneytree.desk",
     "riskgate",
 ]
 forbidden_modules = ["moneytree.research"]
@@ -91,6 +92,7 @@ forbidden_modules = [
     "moneytree.monitoring",
     "moneytree.reporting",
     "moneytree.command_center",
+    "moneytree.desk",
 ]
 
 [[tool.importlinter.contracts]]
@@ -109,6 +111,7 @@ source_modules = [
     "moneytree.execution",
     "moneytree.positions",
     "moneytree.monitoring",
+    "moneytree.desk",
     "riskgate",
 ]
 forbidden_modules = ["anthropic", "openai", "claude_agent_sdk", "mcp"]
